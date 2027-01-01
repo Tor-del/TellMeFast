@@ -1,0 +1,18 @@
+# .NET and IDEs
+[Bb]in/
+[Oo]bj/
+.vs/
+.idea/
+*.user
+*.suo
+*.binlog
+TestResults/
+
+# Local artifacts and user data
+release/
+artifacts/
+history.dat*
+settings.json*
+*.pfx
+*.snk
+.env
