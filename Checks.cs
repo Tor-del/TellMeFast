@@ -104,6 +104,22 @@ static class Checks
         {
             CheckShortcuts();
             CheckUpdates();
+            var legacy=JsonSerializer.Deserialize<Options>("{}")!;
+            Check(legacy.ShowWidget && legacy.Theme==ThemeMode.System);
+            var dark=legacy with { Theme=ThemeMode.Dark, ShowWidget=false };
+            Check(JsonSerializer.Deserialize<Options>(JsonSerializer.Serialize(dark))==dark);
+            var session=new Playback(new string('a',1000),0);
+            Check(session.State.Estimated && session.State.Loading);
+            session.Measure(0,30);
+            session.Measure(1,40);
+            session.Seek(46);
+            Check(session.State.Position==46 && !session.State.Estimated && session.State.Duration==70);
+            session.TogglePause();
+            session.Seek(-5);
+            Check(session.State.Paused && session.State.Position==0);
+            session.Seek(100);
+            Check(session.State.Position>69 && session.State.Position<=70);
+            Console.WriteLine("Theme migration, playback pause and cross-chunk seeking OK");
             var o=new Options(SkipLinks:true,Rules:"SQL => эс кью эл\r\n[1] =>");
             Check(o.Prepare(" SQL[1] https://example.com ")=="эс кью эл");
             var sample=new string('я',419)+"🎧"+new string('a',2500)+"< & >";
@@ -133,9 +149,12 @@ static class Checks
                 Check(Alpha(0,0)==0 && Alpha(10,250)<Alpha(100,250));
                 Check(Alpha(100,250) is >180 and <255 && Alpha(500,250) is >205 and <255);
                 Console.WriteLine("Glass transparency and panel opacity OK");
-                for(int i=0;i<4;i++)
+                void Click(System.Windows.Controls.Button b) => b.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                for(int i=0;i<12;i++)
                 {
-                    f.SelectPage(i);
+                    if(i==0) Click(f.Theme1);
+                    if(i==6) Click(f.Theme2);
+                    f.SelectPage(i%6);
                     f.UpdateLayout();
                     var img=new RenderTargetBitmap(870,578,96,96,PixelFormats.Pbgra32);
                     img.Render(f.Frame);
@@ -156,6 +175,15 @@ static class Checks
                     using var file=File.Create($"obj/ui{i}.png");
                     enc.Save(file);
                 }
+                Check(f.VersionLabel.Text.Contains(Release.Current.ToString()));
+                bool checkRequested=false;
+                f.UpdateRequested+=()=>checkRequested=true;
+                Click(f.UpdateButton);
+                Check(checkRequested);
+                f.SetUpdateState("Проверка…",null,true);
+                Check(!f.UpdateButton.IsEnabled);
+                f.SelectPage(3);
+                f.UpdateLayout();
                 Check(f.Voices.Text==o.Voice);
                 Check((string)f.Shortcut0.Content=="Page Down" && (string)f.Shortcut1.Content=="Ctrl+Мышь 4" &&
                     (string)f.Shortcut2.Content=="Мышь 3");
@@ -177,6 +205,30 @@ static class Checks
                 actions.Single(b=>b.ToolTip?.ToString()=="Удалить").RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
                 Check(history.Items.Count==19);
                 f.Close();
+                bool stopped=false;
+                foreach(var mode in new[]{ThemeMode.Light,ThemeMode.Dark})
+                {
+                    session.Seek(12);
+                    var player=new Player(session,mode,()=>stopped=true);
+                    player.Show();
+                    player.UpdateLayout();
+                    var bitmap=new RenderTargetBitmap(378,155,96,96,PixelFormats.Pbgra32);
+                    bitmap.Render(player);
+                    var encoder=new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    using var file=File.Create($"obj/player{mode}.png");
+                    encoder.Save(file);
+                    Check(player.Stage.Text=="Пауза");
+                    Click(player.Pause);
+                    Check(!session.State.Paused);
+                    player.Timeline.Value=42;
+                    Check(session.State.Position==42);
+                    Click(player.Pause);
+                    Click(Buttons(player).Single(b=>b.ToolTip?.ToString()=="Остановить"));
+                    Check(stopped);
+                    player.Close();
+                }
+                Console.WriteLine("Settings pages, update action and playback widget OK");
                 Console.WriteLine("History limit, repeat and delete OK");
                 if(history.Warning==null)
                 {

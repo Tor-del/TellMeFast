@@ -8,6 +8,7 @@ sealed partial class Tray
     readonly CancellationTokenSource lifetime = new();
     Release? available;
     bool checking, updating;
+    string updateStatus="Проверка через GitHub Releases.";
 
     void StartUpdateChecks()
     {
@@ -55,9 +56,12 @@ sealed partial class Tray
         updateItem.Visible=available!=null;
         updateItem.Enabled=!checking && !updating;
         updateItem.Text=updating ? "Загрузка обновления…" : $"Обновить до {available?.Version}…";
+        window?.SetUpdateState(checking ? "Проверка GitHub Releases…" :
+            updating ? updateItem.Text! : available!=null ? $"Доступна версия {available.Version}." : updateStatus,
+            available?.Version,checking || updating);
     }
 
-    async void CheckLatest(bool manual)
+    async void CheckLatest(bool manual,bool inline=false)
     {
         if (checking || updating || exiting) return;
         checking=true;
@@ -70,14 +74,16 @@ sealed partial class Tray
             success=true;
             bool notify=latest!=null && latest.Version!=available?.Version;
             available=latest;
-            if (manual && latest==null)
+            updateStatus="Установлена последняя версия.";
+            if (manual && !inline && latest==null)
                 MessageBox.Show($"Установлена последняя версия TellMeFast {Release.Current}.","TellMeFast");
             else if (!manual && notify)
                 icon.ShowBalloonTip(7000,"TellMeFast",$"Доступна версия {latest!.Version}. Выберите «Обновить» в меню трея.",ToolTipIcon.Info);
         }
         catch(Exception e)
         {
-            if (manual && !exiting) MessageBox.Show("Не удалось проверить GitHub Releases. "+e.Message,
+            updateStatus="Не удалось проверить GitHub Releases. "+e.Message;
+            if (manual && !inline && !exiting) MessageBox.Show(updateStatus,
                 "TellMeFast",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
         finally
@@ -89,7 +95,7 @@ sealed partial class Tray
                 if (autoItem.Checked) ScheduleCheck(success ? TimeSpan.FromDays(1) : TimeSpan.FromHours(1));
             }
         }
-        if (success && manual && available!=null && !exiting) InstallUpdate();
+        if (success && manual && !inline && available!=null && !exiting) InstallUpdate();
     }
 
     async void InstallUpdate()
@@ -106,7 +112,11 @@ sealed partial class Tray
                 "Настройки и история сохранятся."+warning,"Обновление TellMeFast",MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
             var progress=new Progress<int>(p=>{
-                if (updating && !exiting) updateItem.Text=p==100 ? "Проверка обновления…" : $"Загрузка обновления… {p}%";
+                if (updating && !exiting)
+                {
+                    updateItem.Text=p==100 ? "Проверка обновления…" : $"Загрузка обновления… {p}%";
+                    window?.SetUpdateState(updateItem.Text,release.Version,true);
+                }
             });
             await UpdateInstaller.Prepare(release,progress,lifetime.Token);
             if (!exiting) ExitThread();

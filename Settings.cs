@@ -13,7 +13,10 @@ partial class Settings : Window
     readonly RecentHistory history;
     readonly Action<Recent> replay;
     readonly Keys[] keys;
-    readonly Button[] inputs,nav;
+    readonly Button[] inputs,nav,themes;
+    readonly Appearance appearance;
+    int page;
+    internal event Action? UpdateRequested;
     readonly FrameworkElement[] pages;
     int capture=-1;
     bool? startupChange;
@@ -25,13 +28,19 @@ partial class Settings : Window
     {
         this.save=save; this.preview=preview; this.stop=stop; this.history=history; this.replay=replay;
         InitializeComponent();
-        Artwork.Source=Glass.Surface;
-        ConfigureGlass();
+        appearance=new Appearance(this);
         var area=SystemParameters.WorkArea;
         double scale=Math.Min(1,Math.Min(area.Width/Width,area.Height/Height));
         Width*=scale; Height*=scale;
-        nav=[Nav0,Nav1,Nav2,Nav3];
-        pages=[VoicePage,KeysPage,RulesPage,HistoryPage];
+        nav=[Nav0,Nav1,Nav2,Nav3,Nav4,Nav5];
+        themes=[Theme0,Theme1,Theme2];
+        pages=[VoicePage,KeysPage,RulesPage,HistoryPage,InterfacePage,AboutPage];
+        ShowWidget.IsChecked=o.ShowWidget;
+        VersionLabel.Text=$"Версия {Release.Current}   ·   Windows x64";
+        SetUpdateState("Проверка через GitHub Releases.",null,false);
+        appearance.Changed+=ApplyTheme;
+        appearance.Set(o.Theme);
+        ConfigureGlass();
         keys=o.Shortcuts();
         inputs=[Shortcut0,Shortcut1,Shortcut2];
         for(int i=0;i<3;i++) inputs[i].Content=KeyText(keys[i]);
@@ -46,16 +55,41 @@ partial class Settings : Window
         AutoStart.Click+=(_,_)=>startupChange=AutoStart.IsChecked;
         Recents.ItemsSource=history.Items;
         history.Items.CollectionChanged+=HistoryChanged;
-        Closed+=(_,_)=>history.Items.CollectionChanged-=HistoryChanged;
+        Closed+=(_,_)=>{ history.Items.CollectionChanged-=HistoryChanged; appearance.Dispose(); };
         RefreshHistory();
         SelectPage(0);
+    }
+
+    void ChooseTheme(object sender,RoutedEventArgs e) =>
+        appearance.Set((ThemeMode)int.Parse((string)((Button)sender).Tag));
+
+    void ApplyTheme()
+    {
+        Artwork.Source=Glass.For(appearance.Dark);
+        Backing.Background=SystemParameters.HighContrast ? (appearance.Dark ? Brushes.Black : Brushes.White) : Brushes.Transparent;
+        for(int i=0;i<themes.Length;i++) Highlight(themes[i], i==(int)appearance.Mode);
+        SelectPage(page);
+    }
+    void Highlight(Button button, bool selected)
+    {
+        button.Background=selected?(System.Windows.Media.Brush)Resources["Selection"]:Brushes.Transparent;
+        button.Foreground=(System.Windows.Media.Brush)Resources[selected?"SelectedInk":"Ink"];
+        button.BorderBrush=selected?(System.Windows.Media.Brush)Resources["Rim"]:Brushes.Transparent;
+    }
+    void RequestUpdate(object sender,RoutedEventArgs e)=>UpdateRequested?.Invoke();
+    internal void SetUpdateState(string message, Version? next, bool busy)
+    {
+        UpdateStatus.Text=message;
+        UpdateStatus.ToolTip=message;
+        UpdateButton.Content=next==null ? "Проверить обновления" : $"Обновить до {next}";
+        UpdateButton.IsEnabled=!busy;
     }
 
     void ConfigureGlass()
     {
         if (SystemParameters.HighContrast)
         {
-            Backing.Background=Brushes.White;
+            
             return;
         }
         if (!SystemParameters.ClientAreaAnimation) return;
@@ -88,7 +122,8 @@ partial class Settings : Window
             highlight.Center=highlight.GradientOrigin=point;
             rim.Center=rim.GradientOrigin=e.GetPosition(LeftRim);
             right.Center=right.GradientOrigin=e.GetPosition(RightRim);
-            EdgeLight.Opacity=Reflection.Opacity=1;
+            EdgeLight.Opacity=appearance.Dark ? .32 : 1;
+            Reflection.Opacity=appearance.Dark ? .24 : 1;
         };
         Frame.MouseLeave+=(_,_)=>EdgeLight.Opacity=Reflection.Opacity=0;
     }
@@ -106,14 +141,13 @@ partial class Settings : Window
     void Navigate(object sender,RoutedEventArgs e)=>SelectPage(int.Parse((string)((Button)sender).Tag));
     public void SelectPage(int n)
     {
-        string[] titles=["Голос","Горячие клавиши","Правила чтения","История"];
+        string[] titles=["Голос","Горячие клавиши","Правила чтения","История","Интерфейс","О программе"];
+        page=n;
         Heading.Text=titles[n];
         for(int i=0;i<pages.Length;i++)
         {
             pages[i].Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
-            nav[i].Background=i==n?(System.Windows.Media.Brush)Resources["Selection"]:Brushes.Transparent;
-            nav[i].Foreground=i==n?Brushes.MidnightBlue:Foreground;
-            nav[i].BorderBrush=i==n?(System.Windows.Media.Brush)Resources["Rim"]:Brushes.Transparent;
+            Highlight(nav[i], i==n);
         }
         HistoryStop.Visibility=n==3?Visibility.Visible:Visibility.Collapsed;
         if(n==3 && history.Warning!=null) ShowStatus(history.Warning);
@@ -139,7 +173,7 @@ partial class Settings : Window
         catch(Exception ex) { ShowStatus(ex.Message); }
     }
     Options Current()=>new((string)Voices.SelectedItem,(int)Level0.Value,(int)Level1.Value,(int)Level2.Value,
-        Skip.IsChecked==true,Rules.Text,keys[0],keys[1],keys[2]);
+        Skip.IsChecked==true,Rules.Text,keys[0],keys[1],keys[2],appearance.Mode,ShowWidget.IsChecked==true);
     void SetVoices(string[] names,string selected)
     {
         Voices.ItemsSource=names.Append(selected).Distinct().ToArray();

@@ -5,7 +5,9 @@ using V = System.Numerics.Vector3;
 // Pre-render the optical layers once at 2x. Text and controls stay native WPF elements.
 static class Glass
 {
-    static readonly Lazy<BitmapSource> Image=new(Render);
+    static readonly Lazy<BitmapSource> Image=new(()=>Render(false));
+    static readonly Lazy<BitmapSource> Night=new(()=>Render(true));
+    public static BitmapSource For(bool dark)=>dark ? Night.Value : Image.Value;
     public static BitmapSource Surface => Image.Value;
     static float Sat(float x)=>Math.Clamp(x,0,1);
     static float Smooth(float x) { x=Sat(x); return x*x*(3-2*x); }
@@ -31,7 +33,7 @@ static class Glass
         float u=MathF.Abs(x-w/2)-w/2+r,v=MathF.Abs(y-h/2)-h/2+r;
         return Math.Min(Math.Max(u,v),0)+MathF.Sqrt(Math.Max(0,u)*Math.Max(0,u)+Math.Max(0,v)*Math.Max(0,v))-r;
     }
-    static BitmapSource Render()
+    static BitmapSource Render(bool dark)
     {
         const int W=1700,H=1116;
         int[] pixels=new int[W*H];
@@ -74,6 +76,16 @@ static class Glass
                     // The caption at the foot of the sidebar needs a little more contrast.
                     float density=side ? .80f+.09f*Smooth((py-380)/95) : .87f;
                     alpha=density-.15f*lens+.32f*rim;
+                }
+                if (dark)
+                {
+                    float silver=Sat((c.Y-112)/140);
+                    c=Mix(new(7,14,26),new(49,62,81),silver);
+                    float rim=d<0 ? Smooth(d+1.6f) : Smooth(outer+1.9f);
+                    float shine=.25f+.18f*MathF.Cos(x*.013f+y*.016f);
+                    c=Mix(c,new(183,218,255),rim*shine);
+                    if (d<0) alpha=.91f+.08f*rim;
+                    else alpha=.69f+.2f*rim;
                 }
                 pixels[j*W+i]=((int)(255*Sat(alpha))<<24)|((int)c.X<<16)|((int)c.Y<<8)|(int)c.Z;
             }

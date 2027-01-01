@@ -114,6 +114,8 @@ sealed partial class Tray : ApplicationContext
     Options options = new();
     readonly RecentHistory history = new(Path.Combine(Folder,"history.dat"));
     Settings? window;
+    Player? player;
+    Playback? playback;
     CancellationTokenSource? active;
     bool exiting;
 
@@ -160,6 +162,7 @@ sealed partial class Tray : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("История…", null, (_, _) => OpenSettings(3));
         menu.Items.Add("Настройки…" , null, (_, _) => OpenSettings());
+        menu.Items.Add("О программе…", null, (_, _) => OpenSettings(5));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(updateItem);
         menu.Items.Add(checkItem);
@@ -180,7 +183,14 @@ sealed partial class Tray : ApplicationContext
                     options = o;
                 });
                 UpdateMenu();
-            }, o => Speak(o, sample: "Привет! Так звучит мой голос. TellMeFast читает текст из буфера обмена."), Cancel, history, item => Speak(item.VoiceSettings(options.Volume), replay:item));
+                ShowPlayer(o);
+            }, o => Speak(o, sample: "Привет! Так звучит мой голос. TellMeFast читает текст из буфера обмена."), Cancel, history,
+                item => Speak(item.VoiceSettings(options.Volume) with { Theme=options.Theme, ShowWidget=options.ShowWidget }, replay:item));
+            window.UpdateRequested+=()=>{
+                if (available==null) CheckLatest(true,true);
+                else InstallUpdate();
+            };
+            RefreshUpdateItems();
             System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(window);
             window.Show();
         }
@@ -224,11 +234,27 @@ sealed partial class Tray : ApplicationContext
         }
         throw new Exception("В буфере обмена нет текста.");
     }
+    void ShowPlayer(Options o)
+    {
+        player?.Close();
+        player=null;
+        if (playback==null) return;
+        if (!o.ShowWidget)
+        {
+            if (playback.State.Paused) Cancel();
+            return;
+        }
+        player=new Player(playback,o.Theme,Cancel);
+        player.Show();
+    }
     void Cancel()
     {
         var old = active;
         active = null;
         old?.Cancel();
+        playback=null;
+        player?.Close();
+        player=null;
         icon.Text = "TellMeFast";
     }
     async void Speak(Options o, bool copy = false, string? sample = null, Recent? replay=null)
@@ -241,6 +267,7 @@ sealed partial class Tray : ApplicationContext
         try
         {
             var raw = replay?.Text ?? sample ?? await ClipboardText(copy, o.Selection, current.Token);
+            current.Token.ThrowIfCancellationRequested();
             var text = replay?.Text ?? o.Prepare(raw);
             if (text.Length == 0) throw new Exception("После применения правил текст пуст.");
             var entry = replay ?? new Recent(text, o.Voice, o.Rate, o.Pitch, DateTimeOffset.Now);
@@ -254,7 +281,10 @@ sealed partial class Tray : ApplicationContext
                     if (history.Warning != null) window?.ShowStatus(history.Warning);
                 },null);
             }
-            await Task.Run(() => Speech.Read(text, o, current.Token, Started, entry.Cache), current.Token);
+            var session=new Playback(text,o.Rate);
+            playback=session;
+            ShowPlayer(o);
+            await Task.Run(() => session.Run(o,current.Token,Started,entry.Cache), current.Token);
         }
         catch (Exception e)
         {
@@ -265,7 +295,7 @@ sealed partial class Tray : ApplicationContext
                 window?.ShowStatus(msg);
             }
         }
-        finally { if (active == current) { active = null; icon.Text = "TellMeFast"; } }
+        finally { if (active == current) Cancel(); }
     }
     protected override void ExitThreadCore()
     {

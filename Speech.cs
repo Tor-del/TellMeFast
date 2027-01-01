@@ -2,13 +2,14 @@ using System.Text.RegularExpressions;
 using System.Net.Sockets;
 using ScreenReader.Edge;
 using ScreenReader.Speech;
-using NAudio.Wave;
+
 
 record Options(string Voice = "ru-RU-SvetlanaNeural", int Rate = 0, int Pitch = 0,
     int Volume = 90, bool SkipLinks = false, string Rules = "",
     Keys Read = Keys.Control | Keys.Alt | Keys.R,
     Keys Selection = Keys.Control | Keys.Alt | Keys.S,
-    Keys Stop = Keys.Control | Keys.Alt | Keys.X)
+    Keys Stop = Keys.Control | Keys.Alt | Keys.X,
+    ThemeMode Theme = ThemeMode.System, bool ShowWidget = true)
 {
     public Keys[] Shortcuts() => [Read, Selection, Stop];
 
@@ -76,50 +77,5 @@ static class Speech
             audio.Write(packet);
         if (audio.Length==0) throw new IOException("Edge TTS не вернул звук.");
         return audio.ToArray();
-    }
-
-    public static async Task Play(byte[] audio, int volume, CancellationToken ct)
-    {
-        using var stream = new MemoryStream(audio);
-        using var reader = new Mp3FileReader(stream);
-        using var output = new WaveOutEvent { DesiredLatency = 120 };
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        output.PlaybackStopped += (_, e) => {
-            if (e.Exception != null) done.TrySetException(e.Exception);
-            else done.TrySetResult();
-        };
-        output.Init(new WaveChannel32(reader) { Volume = volume / 100f, PadWithZeroes = false });
-        ct.ThrowIfCancellationRequested();
-        output.Play();
-        using var registration = ct.Register(output.Stop);
-        await done.Task;
-        ct.ThrowIfCancellationRequested();
-    }
-
-
-    public static async Task Read(string text, Options o, CancellationToken ct, Action started, AudioCache cache)
-    {
-        using var parts = Parts(text).GetEnumerator();
-        if (!parts.MoveNext()) return;
-        async Task<byte[]> Next(string part, int index)
-        {
-            if (cache.Find(index) is { } bytes) return bytes;
-            var data = await Fetch(part,o,ct);
-            ct.ThrowIfCancellationRequested();
-            cache.Add(index,data);
-            return data;
-        }
-        int i=0;
-        var pending=Next(parts.Current,i);
-        while(true)
-        {
-            var bytes=await pending;
-            ct.ThrowIfCancellationRequested();
-            if(i==0) started();
-            bool more=parts.MoveNext();
-            if(more) pending=Next(parts.Current,++i);
-            await Play(bytes,o.Volume,ct);
-            if(!more) break;
-        }
     }
 }
