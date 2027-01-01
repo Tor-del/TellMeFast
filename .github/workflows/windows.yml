@@ -1,0 +1,82 @@
+name: Windows build and release
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Read version from project
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content TellMeFast.csproj -Raw)).Project.PropertyGroup.Version
+          if ($version -notmatch '^\d{1,4}\.\d{1,4}\.\d{1,4}$') { throw 'Expected X.Y.Z' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Ensure Inno Setup is available on the hosted runner
+        shell: pwsh
+        run: |
+          if (!(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE) { throw 'Cannot install Inno Setup' }
+            $compiler = Get-ChildItem 'C:\Program Files*\Inno Setup *\ISCC.exe' | Select-Object -First 1
+            if ($compiler) { $compiler.DirectoryName >> $env:GITHUB_PATH }
+          }
+      - name: Build, test and package
+        shell: pwsh
+        run: ./scripts/build.ps1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: TellMeFast-Windows-x64
+          path: artifacts/dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: TellMeFast-Windows-x64
+          path: dist
+      - name: Publish new versions only
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS.txt
+          tag="v$VERSION"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists, leaving it untouched."
+            exit 0
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "TellMeFast $VERSION" \
+            --generate-notes --notes "Windows x64 · Setup (.exe) / Portable (.zip) · SHA-256" \
+            "TellMeFast-$VERSION-Setup-x64.exe" "TellMeFast-$VERSION-Portable-x64.zip" SHA256SUMS.txt

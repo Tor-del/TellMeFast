@@ -1,0 +1,242 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+
+static class Program
+{
+    [STAThread]
+    static void Main(string[] args)
+    {
+        if (args is ["--test", ..]) { Checks.Run(args); return; }
+        using var mutex = new Mutex(true, @"Local\TellMeFast.Tray", out bool first);
+        bool quiet = args.Contains("--tray");
+        if (!first) { if (!quiet) MessageBox.Show("TellMeFast уже запущен. Откройте настройки через значок в трее.", "TellMeFast"); return; }
+        ApplicationConfiguration.Initialize();
+        using var app = new Tray(quiet);
+        Application.Run(app);
+    }
+}
+
+sealed class Hotkeys : NativeWindow, IDisposable
+{
+    [DllImport("user32.dll", SetLastError = true)] static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, int key);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hwnd, int id);
+    readonly Dictionary<Keys,int> ids = [];
+    int next;
+    public event Action<Keys>? Pressed;
+    public Hotkeys() => CreateHandle(new CreateParams { Parent = new IntPtr(-3) });
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x312)
+        {
+            int id = m.WParam.ToInt32();
+            var key = ids.FirstOrDefault(p => p.Value == id).Key;
+            if (key != Keys.None) Pressed?.Invoke(key);
+        }
+        else base.WndProc(ref m);
+    }
+    void Remove(Keys key)
+    {
+        if (ids.Remove(key, out int id)) UnregisterHotKey(Handle, id);
+    }
+    public void Apply(Options o, Action commit, bool startup = false)
+    {
+        var desired = o.Shortcuts().Where(k => k != Keys.None).ToArray();
+        if (desired.Distinct().Count() != desired.Length) throw new Exception("Для каждой команды выберите своё сочетание.");
+        var added = new List<Keys>();
+        var conflicts = new List<string>();
+        try
+        {
+            foreach (var key in desired.Except(ids.Keys).ToArray())
+            {
+                uint mods = 0x4000;
+                if (key.HasFlag(Keys.Alt)) mods |= 1;
+                if (key.HasFlag(Keys.Control)) mods |= 2;
+                if (key.HasFlag(Keys.Shift)) mods |= 4;
+                next = next % 0xBFFF + 1;
+                if (!RegisterHotKey(Handle, next, mods, (int)(key & Keys.KeyCode)))
+                    conflicts.Add(Settings.KeyText(key) + $" ({Marshal.GetLastWin32Error()})");
+                else { ids[key] = next; added.Add(key); }
+            }
+            if (!startup && conflicts.Count != 0) throw Conflict();
+            commit();
+        }
+        catch { foreach (var k in added) Remove(k); throw; }
+        foreach (var key in ids.Keys.Except(desired).ToArray()) Remove(key);
+        if (conflicts.Count != 0) throw Conflict();
+        Exception Conflict() => new Exception("Не удалось зарегистрировать " + string.Join(", ", conflicts) + ". Выберите другое сочетание.");
+    }
+    public void Dispose()
+    {
+        foreach (var key in ids.Keys.ToArray()) Remove(key);
+        DestroyHandle();
+    }
+}
+
+sealed class Tray : ApplicationContext
+{
+    static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TellMeFast");
+    static readonly string FileName = Path.Combine(Folder, "settings.json");
+    readonly NotifyIcon icon = new() { Text = "TellMeFast", Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Visible = true };
+    readonly ContextMenuStrip menu = new();
+    readonly Hotkeys keys = new();
+    Options options = new();
+    readonly RecentHistory history = new(Path.Combine(Folder,"history.dat"));
+    Settings? window;
+    CancellationTokenSource? active;
+    bool exiting;
+
+    public Tray(bool quiet)
+    {
+        icon.ContextMenuStrip = menu;
+        icon.DoubleClick += (_, _) => OpenSettings();
+        keys.Pressed += key => {
+            if (window?.Capturing == true) { window.CaptureKey(key); return; }
+            if (key == options.Stop) Cancel();
+            else if (key == options.Read || key == options.Selection) Speak(options, key == options.Selection);
+        };
+        void Report(string error)
+        {
+            if (quiet) icon.ShowBalloonTip(5000, "TellMeFast", error, ToolTipIcon.Warning);
+            else MessageBox.Show(error, "TellMeFast");
+        }
+        bool show = !File.Exists(FileName);
+        try
+        {
+            if (!show) options = JsonSerializer.Deserialize<Options>(File.ReadAllText(FileName)) ?? new();
+            Validate(options);
+        }
+        catch (Exception e) { options = new(); show = true; Report(e.Message); }
+        try { keys.Apply(options, () => {}, true); }
+        catch (Exception e) { show = true; Report(e.Message); }
+        UpdateMenu();
+        if (show && !quiet) OpenSettings();
+    }
+    static void Validate(Options o)
+    {
+        if (o.Rate is < -50 or > 100 || o.Pitch is < -50 or > 50 || o.Volume is < 0 or > 100 ||
+            string.IsNullOrWhiteSpace(o.Voice) || o.Rules == null || o.Read == Keys.None)
+            throw new Exception("Проверьте параметры голоса и клавиши чтения.");
+        o.Prepare("");
+    }
+    void UpdateMenu()
+    {
+        menu.Items.Clear();
+        menu.Items.Add(new ToolStripMenuItem("Читать буфер", null, (_, _) => Speak(options)) { ShortcutKeyDisplayString = Settings.KeyText(options.Read) });
+        menu.Items.Add(new ToolStripMenuItem("Остановить", null, (_, _) => Cancel()) { ShortcutKeyDisplayString = Settings.KeyText(options.Stop) });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("История…", null, (_, _) => OpenSettings(3));
+        menu.Items.Add("Настройки…" , null, (_, _) => OpenSettings());
+        menu.Items.Add("Выход", null, (_, _) => ExitThread());
+    }
+    void OpenSettings(int page=0)
+    {
+        if (window is null || !window.IsLoaded)
+        {
+            window = new Settings(options, (o, startup) => {
+                Validate(o);
+                keys.Apply(o, () => {
+                    Directory.CreateDirectory(Folder);
+                    File.WriteAllText(FileName + ".tmp", JsonSerializer.Serialize(o));
+                    Startup.Commit(startup, () => File.Move(FileName + ".tmp", FileName, true));
+                    options = o;
+                });
+                UpdateMenu();
+            }, o => Speak(o, sample: "Привет! Так звучит мой голос. TellMeFast читает текст из буфера обмена."), Cancel, history, item => Speak(item.VoiceSettings(options.Volume), replay:item));
+            System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(window);
+            window.Show();
+        }
+        window.SelectPage(page);
+        window.WindowState = System.Windows.WindowState.Normal;
+        window.Activate();
+    }
+    [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    static async Task<string> ClipboardText(bool copy, Keys shortcut, CancellationToken ct)
+    {
+        if (copy)
+        {
+            var target = GetForegroundWindow();
+            int[] release = [16,17,18,(int)(shortcut & Keys.KeyCode)];
+            for (int i = 0; release.Any(k => GetAsyncKeyState(k) < 0); i++)
+            {
+                if (i >= 150) throw new Exception("Отпустите горячие клавиши и попробуйте снова.");
+                await Task.Delay(20, ct);
+            }
+            if (target == IntPtr.Zero || target != GetForegroundWindow()) throw new Exception("Активное окно изменилось.");
+            uint before = GetClipboardSequenceNumber();
+            SendKeys.SendWait("^c");
+            for (int i = 0; before == GetClipboardSequenceNumber(); i++)
+            {
+                if (i >= 60) throw new Exception("Не удалось скопировать выделение. Скопируйте текст вручную.");
+                await Task.Delay(25, ct);
+            }
+        }
+        for (int i = 0; i < 10; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var value = Clipboard.GetText();
+                if (value.Length > 0) return value;
+            }
+            catch (ExternalException) when (i < 9) {}
+            await Task.Delay(30, ct);
+        }
+        throw new Exception("В буфере обмена нет текста.");
+    }
+    void Cancel()
+    {
+        var old = active;
+        active = null;
+        old?.Cancel();
+        icon.Text = "TellMeFast";
+    }
+    async void Speak(Options o, bool copy = false, string? sample = null, Recent? replay=null)
+    {
+        Cancel();
+        window?.ShowStatus("");
+        using var current = new CancellationTokenSource();
+        active = current;
+        icon.Text = "TellMeFast • Чтение";
+        try
+        {
+            var raw = replay?.Text ?? sample ?? await ClipboardText(copy, o.Selection, current.Token);
+            var text = replay?.Text ?? o.Prepare(raw);
+            if (text.Length == 0) throw new Exception("После применения правил текст пуст.");
+            var entry = replay ?? new Recent(text, o.Voice, o.Rate, o.Pitch, DateTimeOffset.Now);
+            var ui = SynchronizationContext.Current!;
+            void Started()
+            {
+                if (sample != null || replay != null) return;
+                ui.Post(_ => {
+                    if (exiting) return;
+                    history.Add(entry);
+                    if (history.Warning != null) window?.ShowStatus(history.Warning);
+                },null);
+            }
+            await Task.Run(() => Speech.Read(text, o, current.Token, Started, entry.Cache), current.Token);
+        }
+        catch (Exception e)
+        {
+            if (active == current && !exiting)
+            {
+                var msg = Speech.Describe(e);
+                icon.ShowBalloonTip(5000, "TellMeFast", msg, ToolTipIcon.Warning);
+                window?.ShowStatus(msg);
+            }
+        }
+        finally { if (active == current) { active = null; icon.Text = "TellMeFast"; } }
+    }
+    protected override void ExitThreadCore()
+    {
+        exiting = true;
+        Cancel();
+        keys.Dispose();
+        window?.Close();
+        icon.Visible = false;
+        icon.Dispose();
+        menu.Dispose();
+        base.ExitThreadCore();
+    }
+}

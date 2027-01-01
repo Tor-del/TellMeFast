@@ -1,0 +1,159 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using Button=System.Windows.Controls.Button;
+using Brushes=System.Windows.Media.Brushes;
+using MouseEventArgs=System.Windows.Input.MouseEventArgs;
+
+partial class Settings : Window
+{
+    readonly Action<Options,bool?> save;
+    readonly Action<Options> preview;
+    readonly Action stop;
+    readonly RecentHistory history;
+    readonly Action<Recent> replay;
+    readonly Keys[] keys;
+    readonly Button[] inputs,nav;
+    readonly FrameworkElement[] pages;
+    int capture=-1;
+    bool? startupChange;
+    public bool Capturing => capture>=0 && IsActive;
+    public static string KeyText(Keys k) => k==Keys.None?"Отключено":new KeysConverter().ConvertToString(k)!;
+    public void ShowStatus(string message) { Status.Text=message; Status.ToolTip=string.IsNullOrEmpty(message)?null:message; }
+
+    internal Settings(Options o, Action<Options,bool?> save, Action<Options> preview, Action stop, RecentHistory history, Action<Recent> replay)
+    {
+        this.save=save; this.preview=preview; this.stop=stop; this.history=history; this.replay=replay;
+        InitializeComponent();
+        Artwork.Source=Glass.Surface;
+        var area=SystemParameters.WorkArea;
+        double scale=Math.Min(1,Math.Min(area.Width/Width,area.Height/Height));
+        Width*=scale; Height*=scale;
+        nav=[Nav0,Nav1,Nav2,Nav3];
+        pages=[VoicePage,KeysPage,RulesPage,HistoryPage];
+        keys=o.Shortcuts();
+        inputs=[Shortcut0,Shortcut1,Shortcut2];
+        for(int i=0;i<3;i++) inputs[i].Content=KeyText(keys[i]);
+        PreviewKeyDown+=KeyDownCapture;
+        Level0.Value=o.Rate; Level1.Value=o.Pitch; Level2.Value=o.Volume;
+        Rules.Text=o.Rules; Skip.IsChecked=o.SkipLinks;
+        SetVoices([o.Voice,"ru-RU-SvetlanaNeural","ru-RU-DmitryNeural","en-US-AriaNeural","en-US-GuyNeural"],o.Voice);
+        try { AutoStart.IsChecked=Startup.Enabled(); if(AutoStart.IsChecked==true) startupChange=true; }
+        catch(Exception) { AutoStart.IsEnabled=false; ShowStatus("Нет доступа к настройкам автозапуска Windows."); }
+        AutoStart.Click+=(_,_)=>startupChange=AutoStart.IsChecked;
+        Recents.ItemsSource=history.Items;
+        history.Items.CollectionChanged+=HistoryChanged;
+        Closed+=(_,_)=>history.Items.CollectionChanged-=HistoryChanged;
+        RefreshHistory();
+        SelectPage(0);
+    }
+    void HistoryChanged(object? sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs e)=>RefreshHistory();
+    void RefreshHistory()
+    {
+        Clear.IsEnabled=history.Items.Count!=0;
+        Empty.Visibility=Clear.IsEnabled?Visibility.Collapsed:Visibility.Visible;
+    }
+    void Drag(object sender, MouseButtonEventArgs e)
+    {
+        if(e.LeftButton==MouseButtonState.Pressed && e.OriginalSource is System.Windows.Controls.Image or System.Windows.Controls.TextBlock)
+            DragMove();
+    }
+    void Navigate(object sender,RoutedEventArgs e)=>SelectPage(int.Parse((string)((Button)sender).Tag));
+    public void SelectPage(int n)
+    {
+        string[] titles=["Голос","Горячие клавиши","Правила чтения","История"];
+        Heading.Text=titles[n];
+        for(int i=0;i<pages.Length;i++)
+        {
+            pages[i].Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
+            nav[i].Background=i==n?(System.Windows.Media.Brush)Resources["Accent"]:Brushes.Transparent;
+            nav[i].Foreground=i==n?Brushes.White:Foreground;
+            nav[i].BorderBrush=i==n?(System.Windows.Media.Brush)Resources["Rim"]:Brushes.Transparent;
+        }
+        HistoryStop.Visibility=n==3?Visibility.Visible:Visibility.Collapsed;
+        if(n==3 && history.Warning!=null) ShowStatus(history.Warning);
+    }
+    void Dismiss(object sender,RoutedEventArgs e)=>Close();
+    void Preview(object sender,RoutedEventArgs e)=>preview(Current());
+    void Stop(object sender,RoutedEventArgs e)=>stop();
+    void Repeat(object sender,RoutedEventArgs e)=>replay((Recent)((Button)sender).DataContext);
+    void RemoveItem(object sender,RoutedEventArgs e)
+    {
+        history.Remove((Recent)((Button)sender).DataContext);
+        ShowStatus(history.Warning??"");
+    }
+    void ClearHistory(object sender,RoutedEventArgs e)
+    {
+        if(System.Windows.MessageBox.Show(this,"Удалить все сообщения из истории?","TellMeFast",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
+        history.Remove(null);
+        ShowStatus(history.Warning??"");
+    }
+    void Apply(object sender,RoutedEventArgs e)
+    {
+        try { save(Current(),startupChange); Close(); }
+        catch(Exception ex) { ShowStatus(ex.Message); }
+    }
+    Options Current()=>new((string)Voices.SelectedItem,(int)Level0.Value,(int)Level1.Value,(int)Level2.Value,
+        Skip.IsChecked==true,Rules.Text,keys[0],keys[1],keys[2]);
+    void SetVoices(string[] names,string selected)
+    {
+        Voices.ItemsSource=names.Append(selected).Distinct().ToArray();
+        Voices.SelectedItem=selected;
+    }
+    async void LoadVoices(object sender,RoutedEventArgs e)
+    {
+        Refresh.IsEnabled=false;
+        ShowStatus("Загрузка голосов…");
+        try
+        {
+            var list=await Speech.Voices();
+            SetVoices(list,(string)Voices.SelectedItem);
+            ShowStatus($"Доступно голосов — {list.Length}");
+            if(IsActive) Voices.IsDropDownOpen=true;
+        }
+        catch(Exception ex) { ShowStatus(Speech.Describe(ex)); }
+        finally { Refresh.IsEnabled=true; }
+    }
+    void BindShortcut(object sender,RoutedEventArgs e)
+    {
+        var b=(Button)sender;
+        b.Focus();
+        capture=int.Parse((string)b.Tag);
+        b.Content="Нажмите клавиши…";
+    }
+    void LostShortcut(object sender,KeyboardFocusChangedEventArgs e) { if(capture>=0) EndCapture(); }
+    void KeyDownCapture(object sender,System.Windows.Input.KeyEventArgs e)
+    {
+        if(!Capturing) return;
+        var key=e.Key==Key.System?e.SystemKey:e.Key;
+        Keys k=(Keys)KeyInterop.VirtualKeyFromKey(key);
+        if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) k|=Keys.Control;
+        if(Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) k|=Keys.Alt;
+        if(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) k|=Keys.Shift;
+        e.Handled=true;
+        CaptureKey(k);
+    }
+    void EndCapture()
+    {
+        inputs[capture].Content = KeyText(keys[capture]);
+        capture = -1;
+    }
+    public void CaptureKey(Keys key)
+    {
+        if (!Capturing) return;
+        var code = key & Keys.KeyCode;
+        if (code is Keys.LControlKey or Keys.RControlKey or Keys.LShiftKey or Keys.RShiftKey or Keys.LMenu or Keys.RMenu or Keys.ControlKey or Keys.ShiftKey or Keys.Menu) return;
+        if (code == Keys.Escape) { EndCapture(); return; }
+        if (key == Keys.Delete && capture != 0) keys[capture] = Keys.None;
+        else if ((key & (Keys.Control | Keys.Alt)) != 0 &&
+            code is >= Keys.A and <= Keys.Z or >= Keys.D0 and <= Keys.D9 or >= Keys.F1 and <= Keys.F11)
+            keys[capture] = key;
+        else { ShowStatus("Используйте Ctrl или Alt с буквой, цифрой либо F1–F11."); return; }
+        ShowStatus("");
+        EndCapture();
+    }
+
+}
+
+
+
