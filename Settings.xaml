@@ -119,7 +119,7 @@
 <DockPanel Height="58"><Button Name="Shortcut1" Tag="1" Width="185" DockPanel.Dock="Right" Click="BindShortcut" LostKeyboardFocus="LostShortcut"/><TextBlock Text="Скопировать и прочитать" VerticalAlignment="Center"/></DockPanel>
 <DockPanel Height="58"><Button Name="Shortcut2" Tag="2" Width="185" DockPanel.Dock="Right" Click="BindShortcut" LostKeyboardFocus="LostShortcut"/><TextBlock Text="Остановить чтение" VerticalAlignment="Center"/></DockPanel>
      </StackPanel></Border>
-     <TextBlock TextWrapping="Wrap" Margin="14,20,14,0" LineHeight="22" Text="Нажмите на сочетание и введите новое. Esc отменяет ввод. Delete отключает вторую или третью команду."/>
+     <TextBlock TextWrapping="Wrap" Margin="14,16,14,0" LineHeight="20" Text="Нажмите на сочетание, затем клавишу или кнопку мыши в этом окне. Page Up, Page Down и кнопки мыши 3–5 работают и без модификаторов. Для ЛКМ и ПКМ удерживайте Ctrl, Alt или Shift. Esc отменяет ввод, Delete отключает вторую или третью команду."/>
      <TextBlock TextWrapping="Wrap" Margin="14,15,14,0" LineHeight="22" Text="Вторая команда отправляет Ctrl+C активному окну и заменяет текст в буфере обмена."/>
     </StackPanel>
     <StackPanel Name="RulesPage" Grid.Row="1" Visibility="Collapsed">

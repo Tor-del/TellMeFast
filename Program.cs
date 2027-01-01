@@ -23,7 +23,13 @@ sealed class Hotkeys : NativeWindow, IDisposable
     readonly Dictionary<Keys,int> ids = [];
     int next;
     public event Action<Keys>? Pressed;
-    public Hotkeys() => CreateHandle(new CreateParams { Parent = new IntPtr(-3) });
+    readonly MouseShortcuts mouse;
+    public Func<bool>? Capturing { set => mouse.Capturing = value; }
+    public Hotkeys()
+    {
+        CreateHandle(new CreateParams { Parent = new IntPtr(-3) });
+        mouse = new MouseShortcuts(Handle);
+    }
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == 0x312)
@@ -31,6 +37,11 @@ sealed class Hotkeys : NativeWindow, IDisposable
             int id = m.WParam.ToInt32();
             var key = ids.FirstOrDefault(p => p.Value == id).Key;
             if (key != Keys.None) Pressed?.Invoke(key);
+        }
+        else if (m.Msg == MouseShortcuts.MessageId)
+        {
+            var key = (Keys)m.WParam.ToInt32();
+            if (mouse.Bindings.Contains(key)) Pressed?.Invoke(key);
         }
         else base.WndProc(ref m);
     }
@@ -44,9 +55,13 @@ sealed class Hotkeys : NativeWindow, IDisposable
         if (desired.Distinct().Count() != desired.Length) throw new Exception("Для каждой команды выберите своё сочетание.");
         var added = new List<Keys>();
         var conflicts = new List<string>();
+        var previousMouse = mouse.Bindings;
+        var nextMouse = desired.Where(Shortcuts.Mouse).ToHashSet();
+        if (nextMouse.Any(k => !Shortcuts.Allowed(k)))
+            throw new Exception("Для левой и правой кнопок мыши нужен Ctrl, Alt или Shift.");
         try
         {
-            foreach (var key in desired.Except(ids.Keys).ToArray())
+            foreach (var key in desired.Except(nextMouse).Except(ids.Keys).ToArray())
             {
                 uint mods = 0x4000;
                 if (key.HasFlag(Keys.Alt)) mods |= 1;
@@ -58,15 +73,23 @@ sealed class Hotkeys : NativeWindow, IDisposable
                 else { ids[key] = next; added.Add(key); }
             }
             if (!startup && conflicts.Count != 0) throw Conflict();
+            if (nextMouse.Count > 0) mouse.Configure(nextMouse);
             commit();
+            if (nextMouse.Count == 0) mouse.Configure(nextMouse);
         }
-        catch { foreach (var k in added) Remove(k); throw; }
+        catch
+        {
+            mouse.Configure(previousMouse);
+            if (!startup) foreach (var k in added) Remove(k);
+            throw;
+        }
         foreach (var key in ids.Keys.Except(desired).ToArray()) Remove(key);
         if (conflicts.Count != 0) throw Conflict();
         Exception Conflict() => new Exception("Не удалось зарегистрировать " + string.Join(", ", conflicts) + ". Выберите другое сочетание.");
     }
     public void Dispose()
     {
+        mouse.Dispose();
         foreach (var key in ids.Keys.ToArray()) Remove(key);
         DestroyHandle();
     }
@@ -89,6 +112,7 @@ sealed class Tray : ApplicationContext
     {
         icon.ContextMenuStrip = menu;
         icon.DoubleClick += (_, _) => OpenSettings();
+        keys.Capturing = () => window?.Capturing == true;
         keys.Pressed += key => {
             if (window?.Capturing == true) { window.CaptureKey(key); return; }
             if (key == options.Stop) Cancel();

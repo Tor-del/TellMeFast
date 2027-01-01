@@ -18,7 +18,7 @@ partial class Settings : Window
     int capture=-1;
     bool? startupChange;
     public bool Capturing => capture>=0 && IsActive;
-    public static string KeyText(Keys k) => k==Keys.None?"Отключено":new KeysConverter().ConvertToString(k)!;
+    public static string KeyText(Keys k) => Shortcuts.Label(k);
     public void ShowStatus(string message) { Status.Text=message; Status.ToolTip=string.IsNullOrEmpty(message)?null:message; }
 
     internal Settings(Options o, Action<Options,bool?> save, Action<Options> preview, Action stop, RecentHistory history, Action<Recent> replay)
@@ -35,6 +35,8 @@ partial class Settings : Window
         inputs=[Shortcut0,Shortcut1,Shortcut2];
         for(int i=0;i<3;i++) inputs[i].Content=KeyText(keys[i]);
         PreviewKeyDown+=KeyDownCapture;
+        PreviewMouseDown+=MouseDownCapture;
+        Deactivated+=(_,_)=>{ if(capture>=0) EndCapture(); };
         Level0.Value=o.Rate; Level1.Value=o.Pitch; Level2.Value=o.Volume;
         Rules.Text=o.Rules; Skip.IsChecked=o.SkipLinks;
         SetVoices([o.Voice,"ru-RU-SvetlanaNeural","ru-RU-DmitryNeural","en-US-AriaNeural","en-US-GuyNeural"],o.Voice);
@@ -119,19 +121,35 @@ partial class Settings : Window
         var b=(Button)sender;
         b.Focus();
         capture=int.Parse((string)b.Tag);
-        b.Content="Нажмите клавиши…";
+        b.Content="Клавиша или мышь…";
+        ShowStatus("");
     }
     void LostShortcut(object sender,KeyboardFocusChangedEventArgs e) { if(capture>=0) EndCapture(); }
+    static Keys WithModifiers(Keys k)
+    {
+        if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) k|=Keys.Control;
+        if(Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) k|=Keys.Alt;
+        if(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) k|=Keys.Shift;
+        return k;
+    }
+    void MouseDownCapture(object sender, MouseButtonEventArgs e)
+    {
+        if (!Capturing) return;
+        Keys k=WithModifiers(Shortcuts.Button(e.ChangedButton));
+        if (k==Keys.LButton)
+        {
+            EndCapture();
+            return;
+        }
+        e.Handled=true;
+        CaptureKey(k);
+    }
     void KeyDownCapture(object sender,System.Windows.Input.KeyEventArgs e)
     {
         if(!Capturing) return;
         var key=e.Key==Key.System?e.SystemKey:e.Key;
-        Keys k=(Keys)KeyInterop.VirtualKeyFromKey(key);
-        if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) k|=Keys.Control;
-        if(Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) k|=Keys.Alt;
-        if(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) k|=Keys.Shift;
         e.Handled=true;
-        CaptureKey(k);
+        if(!e.IsRepeat) CaptureKey(WithModifiers((Keys)KeyInterop.VirtualKeyFromKey(key)));
     }
     void EndCapture()
     {
@@ -145,10 +163,17 @@ partial class Settings : Window
         if (code is Keys.LControlKey or Keys.RControlKey or Keys.LShiftKey or Keys.RShiftKey or Keys.LMenu or Keys.RMenu or Keys.ControlKey or Keys.ShiftKey or Keys.Menu) return;
         if (code == Keys.Escape) { EndCapture(); return; }
         if (key == Keys.Delete && capture != 0) keys[capture] = Keys.None;
-        else if ((key & (Keys.Control | Keys.Alt)) != 0 &&
-            code is >= Keys.A and <= Keys.Z or >= Keys.D0 and <= Keys.D9 or >= Keys.F1 and <= Keys.F11)
-            keys[capture] = key;
-        else { ShowStatus("Используйте Ctrl или Alt с буквой, цифрой либо F1–F11."); return; }
+        else if (Shortcuts.Allowed(key)) keys[capture] = key;
+        else
+        {
+            ShowStatus(key switch {
+                Keys.RButton => "Для ПКМ удерживайте Ctrl, Alt или Shift.",
+                Keys.Delete => "Чтение буфера нельзя отключить.",
+                Keys.Control | Keys.C => "Ctrl+C используется для копирования текста.",
+                _ => "Попробуйте Page Down, кнопку мыши или сочетание с Ctrl или Alt."
+            });
+            return;
+        }
         ShowStatus("");
         EndCapture();
     }
