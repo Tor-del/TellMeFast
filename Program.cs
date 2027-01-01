@@ -6,6 +6,15 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args is ["--update-worker"]) { UpdateInstaller.RunWorker(); return; }
+#if CI_UPDATE_TEST
+        if (args is ["--upgrade-fixture",var package,var version])
+        {
+            Checks.UpgradeFixture(package,Version.Parse(version));
+            return;
+        }
+#endif
+        if (args is ["--tray","--updated",var worker]) _=UpdateInstaller.CleanupWorker(worker);
         if (args is ["--test", ..]) { Checks.Run(args); return; }
         using var mutex = new Mutex(true, @"Local\TellMeFast.Tray", out bool first);
         bool quiet = args.Contains("--tray");
@@ -95,7 +104,7 @@ sealed class Hotkeys : NativeWindow, IDisposable
     }
 }
 
-sealed class Tray : ApplicationContext
+sealed partial class Tray : ApplicationContext
 {
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TellMeFast");
     static readonly string FileName = Path.Combine(Folder, "settings.json");
@@ -133,6 +142,7 @@ sealed class Tray : ApplicationContext
         try { keys.Apply(options, () => {}, true); }
         catch (Exception e) { show = true; Report(e.Message); }
         UpdateMenu();
+        StartUpdateChecks();
         if (show && !quiet) OpenSettings();
     }
     static void Validate(Options o)
@@ -150,6 +160,11 @@ sealed class Tray : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("История…", null, (_, _) => OpenSettings(3));
         menu.Items.Add("Настройки…" , null, (_, _) => OpenSettings());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(updateItem);
+        menu.Items.Add(checkItem);
+        menu.Items.Add(autoItem);
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => ExitThread());
     }
     void OpenSettings(int page=0)
@@ -255,6 +270,7 @@ sealed class Tray : ApplicationContext
     protected override void ExitThreadCore()
     {
         exiting = true;
+        StopUpdateChecks();
         Cancel();
         keys.Dispose();
         window?.Close();

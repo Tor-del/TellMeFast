@@ -36,6 +36,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 Source: "..\artifacts\app\TellMeFast.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\artifacts\app\licenses\*"; DestDir: "{app}\licenses"; Flags: recursesubdirs ignoreversion
 
+[Registry]
+Root: HKCU; Subkey: "Software\Tor-del\TellMeFast"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; Flags: uninsdeletevalue uninsdeletekeyifempty
+
 [Icons]
 Name: "{userprograms}\TellMeFast"; Filename: "{app}\TellMeFast.exe"
 Name: "{userdesktop}\TellMeFast"; Filename: "{app}\TellMeFast.exe"; Tasks: desktopicon

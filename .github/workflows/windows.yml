@@ -41,6 +41,9 @@ jobs:
       - name: Build, test and package
         shell: pwsh
         run: ./scripts/build.ps1
+      - name: Exercise portable and Setup updates on the hosted Windows runner
+        shell: pwsh
+        run: ./scripts/test-upgrade.ps1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: TellMeFast-Windows-x64

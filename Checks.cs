@@ -1,10 +1,84 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ScreenReader.Edge;
+using System.Security.Cryptography;
+using System.IO.Compression;
+using System.Text.Json;
 
 static class Checks
 {
+#if CI_UPDATE_TEST
+    // Compiled only in the throwaway old version on the hosted Windows runner.
+    public static void UpgradeFixture(string package, Version version)
+    {
+        try
+        {
+            var dir=Directory.CreateDirectory(Path.Combine(UpdateInstaller.Root,Guid.NewGuid().ToString("N")));
+            var file=Path.Combine(dir.FullName,package.EndsWith(".zip") ? "Portable.zip" : "Setup.exe");
+            File.Copy(package,file);
+            using var input=File.OpenRead(file);
+            string hash=Convert.ToHexString(SHA256.HashData(input));
+            UpdateInstaller.Handoff(dir.FullName,version,hash,default).GetAwaiter().GetResult();
+        }
+        catch(Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode=1; }
+    }
+#endif
     static void Check(bool ok) { if(!ok) throw new Exception("Test failed"); }
+    static void CheckUpdates()
+    {
+        var old = new Version(1,9,0);
+        var next = new Version(1,10,0);
+        byte[] bytes = "example"u8.ToArray();
+        var hash = Convert.ToHexString(SHA256.HashData(bytes));
+        string Metadata(bool preview=false, bool draft=false)
+        {
+            var assets=new[] {"Setup-x64.exe","Portable-x64.zip"}.Select(suffix=>{
+                var name=$"TellMeFast-{next}-{suffix}";
+                return new {name,size=bytes.Length,digest="sha256:"+hash.ToLowerInvariant(),
+                    browser_download_url=$"https://github.com/Tor-del/TellMeFast/releases/download/v{next}/{name}"};
+            });
+            return JsonSerializer.Serialize(new {tag_name="v"+next,prerelease=preview,draft,assets});
+        }
+        static void Reject(Action action)
+        {
+            try { action(); } catch(InvalidDataException) { return; }
+            throw new Exception("Unsafe update accepted");
+        }
+        var data=Metadata();
+        Check(Release.Parse(data,next,true)==null && Release.Parse(data,new Version(2,0,0),true)==null);
+        Check(Release.Parse(Metadata(true),old,true)==null && Release.Parse(Metadata(draft:true),old,true)==null);
+        var release=Release.Parse(data,old,false)!;
+        Check(release.Version==next && release.Url.AbsolutePath.EndsWith("Portable-x64.zip"));
+        Check(Release.Parse(data,old,true)!.Url.AbsolutePath.EndsWith("Setup-x64.exe"));
+        Reject(()=>Release.Parse(data.Replace("github.com","other.invalid"),old,true));
+        Reject(()=>Release.Parse(data.Replace("sha256:",""),old,true));
+        Check(Release.AllowedRedirect(new Uri("https://release-assets.githubusercontent.com/file")));
+        Check(!Release.AllowedRedirect(new Uri("https://github.com.invalid/")));
+        Check(!Release.AllowedRedirect(new Uri("http://github.com/")));
+        void Copy(byte[] payload) => release.CopyVerified(new MemoryStream(payload),Stream.Null,null,default).GetAwaiter().GetResult();
+        Copy(bytes);
+        Reject(()=>Copy(bytes[1..]));
+        Reject(()=>Copy([..bytes,0]));
+        Reject(()=>Copy("damaged"u8.ToArray()));
+        using var buffer=new MemoryStream();
+        using(var archive=new ZipArchive(buffer,ZipArchiveMode.Create,true))
+        {
+            archive.CreateEntry("../not-an-app");
+            using var file=archive.CreateEntry("TellMeFast.exe").Open();
+            file.Write(bytes);
+        }
+        var temp=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".tmp");
+        try
+        {
+            buffer.Position=0;
+            UpdateInstaller.Extract(buffer,temp);
+            Check(File.ReadAllBytes(temp).SequenceEqual(bytes));
+        }
+        finally { File.Delete(temp); }
+        var start=UpdateInstaller.SetupCommand("Setup.exe",@"C:\Example Path");
+        Check(start.ArgumentList.Contains(@"/DIR=C:\Example Path") && start.ArgumentList.Contains("/NORESTART"));
+        Console.WriteLine("Release selection, redirects, SHA-256, portable extraction and setup arguments OK");
+    }
     static void CheckShortcuts()
     {
         Check(Shortcuts.Allowed(Keys.PageDown) && Shortcuts.Allowed(Keys.PageUp));
@@ -29,6 +103,7 @@ static class Checks
         try
         {
             CheckShortcuts();
+            CheckUpdates();
             var o=new Options(SkipLinks:true,Rules:"SQL => эс кью эл\r\n[1] =>");
             Check(o.Prepare(" SQL[1] https://example.com ")=="эс кью эл");
             var sample=new string('я',419)+"🎧"+new string('a',2500)+"< & >";
