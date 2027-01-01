@@ -156,6 +156,8 @@ static class Checks
                     if(i==6) Click(f.Theme2);
                     f.SelectPage(i%6);
                     f.UpdateLayout();
+                    if(i%6==2)
+                        Check(ReferenceEquals(((System.Windows.Controls.Border)f.Rules.Parent).Background,f.Resources["Inset"]));
                     var img=new RenderTargetBitmap(870,578,96,96,PixelFormats.Pbgra32);
                     img.Render(f.Frame);
                     if (i==0 && args.Contains("contrast"))
