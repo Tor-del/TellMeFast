@@ -123,12 +123,34 @@ static class Checks
                 var f=new Settings(testOptions,(_,_)=>{},_=>{},()=>{},history,r=>repeated=r);
                 System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(f);
                 f.Show();
+                var matte=Glass.Surface;
+                var pixel=new byte[4];
+                byte Alpha(int x,int y)
+                {
+                    matte.CopyPixels(new System.Windows.Int32Rect(x*2,y*2,1,1),pixel,4,0);
+                    return pixel[3];
+                }
+                Check(Alpha(0,0)==0 && Alpha(10,250)<Alpha(100,250));
+                Check(Alpha(100,250) is >180 and <255 && Alpha(500,250) is >205 and <255);
+                Console.WriteLine("Glass transparency and panel opacity OK");
                 for(int i=0;i<4;i++)
                 {
                     f.SelectPage(i);
                     f.UpdateLayout();
                     var img=new RenderTargetBitmap(870,578,96,96,PixelFormats.Pbgra32);
                     img.Render(f.Frame);
+                    if (i==0 && args.Contains("contrast"))
+                    {
+                        var scene=new DrawingVisual();
+                        using (var context=scene.RenderOpen())
+                        {
+                            var rect=new System.Windows.Rect(0,0,870,578);
+                            context.DrawRectangle(System.Windows.Media.Brushes.Black,null,rect);
+                            context.DrawImage(img,rect);
+                        }
+                        img=new RenderTargetBitmap(870,578,96,96,PixelFormats.Pbgra32);
+                        img.Render(scene);
+                    }
                     var enc=new PngBitmapEncoder();
                     enc.Frames.Add(BitmapFrame.Create(img));
                     using var file=File.Create($"obj/ui{i}.png");

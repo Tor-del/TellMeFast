@@ -26,6 +26,7 @@ partial class Settings : Window
         this.save=save; this.preview=preview; this.stop=stop; this.history=history; this.replay=replay;
         InitializeComponent();
         Artwork.Source=Glass.Surface;
+        ConfigureGlass();
         var area=SystemParameters.WorkArea;
         double scale=Math.Min(1,Math.Min(area.Width/Width,area.Height/Height));
         Width*=scale; Height*=scale;
@@ -49,6 +50,48 @@ partial class Settings : Window
         RefreshHistory();
         SelectPage(0);
     }
+
+    void ConfigureGlass()
+    {
+        if (SystemParameters.HighContrast)
+        {
+            Backing.Background=Brushes.White;
+            return;
+        }
+        if (!SystemParameters.ClientAreaAnimation) return;
+
+        // Move only the specular reflection. The refracted base stays cached.
+        var highlight = new RadialGradientBrush
+        {
+            MappingMode = BrushMappingMode.Absolute,
+            RadiusX = 230, RadiusY = 165,
+            GradientStops =
+            {
+                new GradientStop(System.Windows.Media.Color.FromArgb(76,255,255,255),0),
+                new GradientStop(System.Windows.Media.Color.FromArgb(29,244,251,255),.48),
+                new GradientStop(System.Windows.Media.Color.FromArgb(0,255,255,255),1)
+            }
+        };
+        Reflection.Background=highlight;
+        Reflection.Opacity=0;
+        var rim = new RadialGradientBrush(Colors.White,System.Windows.Media.Color.FromArgb(0,255,255,255))
+        {
+            MappingMode = BrushMappingMode.Absolute, RadiusX=165, RadiusY=165
+        };
+        var right = rim.Clone();
+        LeftRim.BorderBrush=rim;
+        RightRim.BorderBrush=right;
+        EdgeLight.Opacity=0;
+        Frame.MouseMove+=(_,e)=>{
+            var point=e.GetPosition(Reflection);
+            if ((highlight.Center-point).LengthSquared<4 && Reflection.Opacity>0) return;
+            highlight.Center=highlight.GradientOrigin=point;
+            rim.Center=rim.GradientOrigin=e.GetPosition(LeftRim);
+            right.Center=right.GradientOrigin=e.GetPosition(RightRim);
+            EdgeLight.Opacity=Reflection.Opacity=1;
+        };
+        Frame.MouseLeave+=(_,_)=>EdgeLight.Opacity=Reflection.Opacity=0;
+    }
     void HistoryChanged(object? sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs e)=>RefreshHistory();
     void RefreshHistory()
     {
@@ -68,8 +111,8 @@ partial class Settings : Window
         for(int i=0;i<pages.Length;i++)
         {
             pages[i].Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
-            nav[i].Background=i==n?(System.Windows.Media.Brush)Resources["Accent"]:Brushes.Transparent;
-            nav[i].Foreground=i==n?Brushes.White:Foreground;
+            nav[i].Background=i==n?(System.Windows.Media.Brush)Resources["Selection"]:Brushes.Transparent;
+            nav[i].Foreground=i==n?Brushes.MidnightBlue:Foreground;
             nav[i].BorderBrush=i==n?(System.Windows.Media.Brush)Resources["Rim"]:Brushes.Transparent;
         }
         HistoryStop.Visibility=n==3?Visibility.Visible:Visibility.Collapsed;

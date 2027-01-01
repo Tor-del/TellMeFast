@@ -10,15 +10,21 @@ static class Glass
     static float Sat(float x)=>Math.Clamp(x,0,1);
     static float Smooth(float x) { x=Sat(x); return x*x*(3-2*x); }
     static V Mix(V a,V b,float t)=>V.Lerp(a,b,Sat(t));
-    // A soft silver matte with a low-contrast, stationary grain.
+    // Broad silver reflections. Blur attenuates and widens the highlights behind glass.
     static V Paper(float x,float y,float blur)
     {
         float a=x/850, b=y/558;
-        float light=Sat(.86f-.27f*a-.51f*b+.08f*MathF.Cos(a*4+b*2));
+        float light=.84f-.26f*a-.44f*b;
+        float band=b+.55f*a-.15f*MathF.Sin(5.1f*a+1.9f)-.68f;
+        float falloff=.012f+blur*.042f;
+        float edge=1/(1+MathF.Abs(band)/falloff);
+        light+=.50f*edge-.52f*Smooth(.5f+band/falloff)*Smooth(1-band/.26f);
+        float reflection=a+.36f*b;
+        light+=.22f*MathF.Cos(reflection*8-2.6f)+.08f*MathF.Sin(11*b+3*a);
         uint hash=unchecked((uint)((int)(x*2)*73856093 ^ (int)(y*2)*19349663));
         hash=unchecked((hash^(hash>>13))*1274126177u);
-        float grain=((hash>>24)/255f-.5f)*(blur>8?1.5f:6f);
-        return Mix(new(153,164,177),new(235,239,243),light)+new V(grain);
+        float grain=((hash>>24)/255f-.5f)*(5f-3f*blur);
+        return Mix(new(104,132,161),new(242,246,250),light)+new V(grain);
     }
     static float Distance(float x,float y,float w,float h,float r)
     {
@@ -41,26 +47,35 @@ static class Glass
                 float D(float u,float v)=>Distance(u,v,w,522,27);
                 float d=D(px,py);
                 V c;
+                float alpha;
                 if(d>0)
                 {
                     c=Paper(x,y,0);
-                    c*=1-.20f*MathF.Exp(-MathF.Max(0,D(px,py-5))*.17f);
-                    if(outer>-1.2f) c=Mix(c,new(255),.8f);
+                    float shadow=MathF.Exp(-MathF.Max(0,D(px-1,py-5))*.15f);
+                    float rim=Smooth(outer+1.9f);
+                    c*=1-.27f*shadow;
+                    c=Mix(c,new(255),rim*.95f+.22f*MathF.Exp(outer*.5f));
+                    alpha=.49f+.2f*shadow+.4f*rim;
                 }
                 else
                 {
                     float nx=D(px+.5f,py)-D(px-.5f,py),ny=D(px,py+.5f)-D(px,py-.5f);
-                    float lens=MathF.Exp(d*.16f);
-                    float bend=34*lens;
+                    float lens=MathF.Exp(d*.14f);
+                    float bend=49*lens;
                     float sx=x-nx*bend,sy=y-ny*bend;
-                    c=Paper(sx,sy,62*(1-lens));
-                    c=(c+Paper(sx,sy-23,60)+Paper(sx,sy+23,60))/3;
-                    c=Mix(c,new(250,251,252),(side?.38f:.73f)+.10f*(1-y/558)-.24f*lens);
-                    float light=.6f-.3f*ny-.15f*nx;
-                    c=Mix(c,new(255),light*lens*.62f+Smooth(d+1.8f)*.78f);
-                    if(d< -1.5f) c*=1-.065f*lens;
+                    c=Paper(sx,sy,1-lens);
+                    c=Mix(c,new(250,252,255),(side?.45f:.65f)+.09f*(1-y/558)-.31f*lens);
+                    float light=Sat(.52f-.45f*ny-.26f*nx);
+                    float rim=Smooth(d+1.65f);
+                    float bevel=MathF.Exp(-MathF.Abs(d+3.1f)*.62f);
+                    float glint=Smooth(.5f+.5f*MathF.Cos(x*.016f+y*.009f));
+                    c*=1-.22f*bevel*(1-light);
+                    c=Mix(c,new(255),(.25f+.61f*light)*lens+rim*(.46f+.47f*glint));
+                    // The caption at the foot of the sidebar needs a little more contrast.
+                    float density=side ? .80f+.09f*Smooth((py-380)/95) : .87f;
+                    alpha=density-.15f*lens+.32f*rim;
                 }
-                pixels[j*W+i]=unchecked((int)0xff000000)|((int)c.X<<16)|((int)c.Y<<8)|(int)c.Z;
+                pixels[j*W+i]=((int)(255*Sat(alpha))<<24)|((int)c.X<<16)|((int)c.Y<<8)|(int)c.Z;
             }
         });
         var bmp=BitmapSource.Create(W,H,192,192,PixelFormats.Bgra32,null,pixels,W*4);
