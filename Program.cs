@@ -227,6 +227,7 @@ sealed partial class Tray : ApplicationContext
     }
     void OpenSettings(int page=0)
     {
+        if(updating) { updateDialog?.Activate(); return; }
         if (window is null || !window.IsLoaded)
         {
             window = new Settings(options, (o, startup) => {

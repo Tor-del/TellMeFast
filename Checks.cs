@@ -228,6 +228,29 @@ static class Checks
                 Check(repeated==first);
                 actions.Single(b=>b.ToolTip?.ToString()=="Удалить").RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
                 Check(history.Items.Count==19);
+                foreach(var mode in new[]{ThemeMode.Light,ThemeMode.Dark})
+                {
+                    var dialog=new UpdateDialog(new Version(2,0,0),mode);
+                    if(mode==ThemeMode.Dark) dialog.Owner=f;
+                    dialog.Report(37,41943040);
+                    dialog.Run(async ()=>{
+                        await Task.Yield();
+                        Check(dialog.IsVisible && dialog.Bar.Value==37 && dialog.Percent.Text=="37%");
+                        dialog.UpdateLayout();
+                        var img=new RenderTargetBitmap(452,260,96,96,PixelFormats.Pbgra32);
+                        img.Render(dialog);
+                        var png=new PngBitmapEncoder();
+                        png.Frames.Add(BitmapFrame.Create(img));
+                        using var output=File.Create($"obj/update{mode}.png");
+                        png.Save(output);
+                        dialog.Report(100,41943040);
+                        Check(dialog.Bar.IsIndeterminate && !dialog.Abort.IsEnabled);
+                        dialog.Close();
+                        Check(dialog.IsVisible);
+                    });
+                    Check(!dialog.IsVisible);
+                }
+                Console.WriteLine("Modal update progress with and without settings owner OK");
                 f.Close();
                 bool stopped=false;
                 foreach(var mode in new[]{ThemeMode.Light,ThemeMode.Dark})

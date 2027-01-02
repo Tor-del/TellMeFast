@@ -42,18 +42,18 @@ static class UpdateInstaller
     }
 
     // The main process remains usable until the worker has opened the verified file.
-    public static async Task Prepare(Release release, IProgress<int> progress, CancellationToken ct)
+    public static async Task Prepare(Release release, IProgress<int> progress, CancellationToken ct, ThemeMode theme)
     {
         var dir = Directory.CreateDirectory(Path.Combine(Root,Guid.NewGuid().ToString("N"))).FullName;
         try
         {
             await release.Download(Path.Combine(dir,Package(release.Installed)),progress,ct);
-            await Handoff(dir,release.Version,release.Digest,ct);
+            await Handoff(dir,release.Version,release.Digest,ct,theme);
         }
         catch { Clear(dir); throw; }
     }
 
-    internal static async Task Handoff(string dir, Version version, string digest, CancellationToken ct)
+    internal static async Task Handoff(string dir, Version version, string digest, CancellationToken ct, ThemeMode theme=ThemeMode.System)
     {
         string helper = Path.Combine(dir,Worker);
         await Task.Run(()=>File.Copy(Environment.ProcessPath!,helper),ct);
@@ -65,7 +65,7 @@ static class UpdateInstaller
         };
         using var child = Process.Start(start) ?? throw new IOException("Не удалось запустить обновление.");
         using var input = child.StandardInput;
-        input.WriteLine($"{Environment.ProcessId} {version} {digest}");
+        input.WriteLine($"{Environment.ProcessId} {version} {digest} {theme}");
         var result = await child.StandardOutput.ReadLineAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(60),ct);
         if (result!="READY") throw new IOException("Не удалось подготовить обновление. Проверьте доступ к папке приложения.");
         ct.ThrowIfCancellationRequested();
@@ -125,7 +125,8 @@ static class UpdateInstaller
         try
         {
             var args = Console.ReadLine()?.Split(' ');
-            if (args is not [var pid,var tag,var hash] || !Version.TryParse(tag,out var version) || version<=Release.Current) return;
+            if (args is not [var pid,var tag,var hash,var mode] || !Version.TryParse(tag,out var version) || version<=Release.Current) return;
+            if(!Enum.TryParse<ThemeMode>(mode,out var theme)) return;
             using var parent = Process.GetProcessById(int.Parse(pid));
             target = parent.MainModule!.FileName;
             if (!MatchesVersion(target,Release.Current)) return;
@@ -143,24 +144,29 @@ static class UpdateInstaller
                 Extract(input,pending);
                 if (!MatchesVersion(pending,version)) return;
             }
+            var dialog=new UpdateDialog(version,theme);
+            dialog.Busy("Установка обновления","После установки TellMeFast снова появится в трее.");
             Console.WriteLine("READY");
             Console.Out.Flush();
-            if (Console.ReadLine()!="APPLY" || !parent.WaitForExit(60000)) return;
-            stopped=true;
-            if (installed)
-            {
-                using var setup=Process.Start(SetupCommand(package,folder)) ?? throw new IOException("Не удалось запустить Setup.");
-                setup.WaitForExit();
-                if (setup.ExitCode!=0 || !MatchesVersion(target,version))
-                    throw new IOException($"Setup завершился с кодом {setup.ExitCode}. Проверьте установленную версию.");
-            }
-            else
-            {
-                File.Replace(pending!,target,backup);
-                replaced=true;
-            }
-            StartTray(target,dir);
-            if (replaced) TryDelete(backup);
+            if (Console.ReadLine()!="APPLY") return;
+            dialog.Run(async ()=>{
+                await parent.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
+                stopped=true;
+                if (installed)
+                {
+                    using var setup=Process.Start(SetupCommand(package,folder)) ?? throw new IOException("Не удалось запустить Setup.");
+                    await setup.WaitForExitAsync();
+                    if (setup.ExitCode!=0 || !MatchesVersion(target,version))
+                        throw new IOException($"Setup завершился с кодом {setup.ExitCode}. Проверьте установленную версию.");
+                }
+                else
+                {
+                    File.Replace(pending!,target,backup);
+                    replaced=true;
+                }
+                StartTray(target,dir);
+                if (replaced) TryDelete(backup);
+            });
         }
         catch (Exception ex)
         {

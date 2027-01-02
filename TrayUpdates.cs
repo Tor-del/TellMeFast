@@ -98,7 +98,8 @@ sealed partial class Tray
         if (success && manual && !inline && available!=null && !exiting) InstallUpdate();
     }
 
-    async void InstallUpdate()
+    UpdateDialog? updateDialog;
+    void InstallUpdate()
     {
         if (checking || updating || available is not Release release || exiting) return;
         updating=true;
@@ -111,15 +112,14 @@ sealed partial class Tray
                 $"Приложение загрузит {size:F1} МБ с GitHub, остановит чтение и перезапустится в трее. "+
                 "Настройки и история сохранятся."+warning,"Обновление TellMeFast",MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
-            var progress=new Progress<int>(p=>{
-                if (updating && !exiting)
-                {
-                    updateItem.Text=p==100 ? "Проверка обновления…" : $"Загрузка обновления… {p}%";
-                    window?.SetUpdateState(updateItem.Text,release.Version,true);
-                }
-            });
-            await UpdateInstaller.Prepare(release,progress,lifetime.Token);
-            if (!exiting) ExitThread();
+            updateDialog=new UpdateDialog(release.Version,options.Theme);
+            if(window?.IsVisible==true)
+            {
+                updateDialog.Owner=window;
+                updateDialog.WindowStartupLocation=System.Windows.WindowStartupLocation.CenterOwner;
+            }
+            menu.Enabled=false;
+            if (updateDialog.Download(release,options.Theme,lifetime.Token) && !exiting) ExitThread();
         }
         catch(Exception e)
         {
@@ -128,9 +128,11 @@ sealed partial class Tray
         }
         finally
         {
+            updateDialog=null;
             updating=false;
             if (!exiting)
             {
+                menu.Enabled=true;
                 RefreshUpdateItems();
                 if (autoItem.Checked && !updateTimer.Enabled) ScheduleCheck(TimeSpan.FromHours(1));
             }
