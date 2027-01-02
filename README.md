@@ -1,95 +1,108 @@
-<p align="center"><img src="assets/icon.png" width="100" alt="TellMeFast"></p>
+<p align="center">
+  <img src="assets/icon.png" width="88" alt="">
+</p>
+<h1 align="center">Tell Me Fast</h1>
+<p align="center">
+  Read selected text and clipboard contents aloud with Microsoft Edge TTS.<br>
+  Tell Me Fast runs in the Windows system tray. Start reading without switching apps.
+</p>
+<p align="center">
+  <a href="https://github.com/Tor-del/TellMeFast/releases/latest"><img src="https://img.shields.io/github/v/release/Tor-del/TellMeFast?label=release&amp;color=2563eb" alt="Latest release"></a>
+  <a href="https://github.com/Tor-del/TellMeFast/actions/workflows/windows.yml"><img src="https://github.com/Tor-del/TellMeFast/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows build and release"></a>
+</p>
+<p align="center">
+  <strong><a href="https://github.com/Tor-del/TellMeFast/releases/latest">Download for Windows x64</a></strong> ·
+  <strong>English</strong> · <a href="README.ru.md">Русский</a>
+</p>
+<p align="center">
+  <img src="assets/voice-en.png" width="640" alt="Voice, speed, pitch and volume controls in the dark theme">
+</p>
 
-# Tell Me Fast
+## Quick start
 
-[![Windows build and release](https://github.com/Tor-del/TellMeFast/actions/workflows/windows.yml/badge.svg)](https://github.com/Tor-del/TellMeFast/actions/workflows/windows.yml)
-[![Release](https://img.shields.io/github/v/release/Tor-del/TellMeFast)](https://github.com/Tor-del/TellMeFast/releases/latest)
+1. Open the [latest release](https://github.com/Tor-del/TellMeFast/releases/latest). Run **Setup x64** to install for your Windows account, or extract **Portable x64** and launch `TellMeFast.exe`. Both packages include .NET 10.
+2. Double-click the tray icon. Under **Voice**, choose a voice for the language you want to hear. Try `en-US-AriaNeural` for English, or select **All voices** to load the full list. Click **Play sample**, then **Save**.
+3. Select a sentence in a browser or text editor and press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd>. Release the keys to start reading.
 
-Озвучивание выделенного текста и буфера обмена через Microsoft Edge TTS. Приложение живёт в трее Windows, поддерживает глобальные сочетания клавиш, словарь произношения и историю чтения.
+> [!IMPORTANT]
+> Speech requires an internet connection. Tell Me Fast sends the text to Microsoft Edge TTS. Keep confidential text out of the reader.
 
-## Установка
+| Default shortcut | Action |
+| --- | --- |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd> | Copy the selection and read it aloud. This replaces the clipboard contents. |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>R</kbd> | Read text already on the clipboard. |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>X</kbd> | Stop playback. Starting a new reading also stops the previous one. |
 
-При первой установке язык интерфейса задаёт выбор в Inno Setup. Сменить его можно в **Настройки → Интерфейс → Язык интерфейса**. Нажмите «Сохранить». Голос озвучивания выбирается отдельно. Portable при первом запуске использует русский для русскоязычной Windows и английский для остальных языков. Существующие настройки без указания языка сохраняют русский интерфейс.
+The selection shortcut sends **Ctrl+C** to the active window. In a terminal this can interrupt a running process. In terminals and apps running as administrator, copy the text manually and use **Ctrl+Alt+R**.
 
-**English** · Select English in Setup or go to **Настройки → Интерфейс → Язык интерфейса → English → Сохранить**. Switch languages later under **Settings → Appearance → Language**. Your selected voice stays the same.
+<details>
+<summary>Customize keyboard shortcuts, mouse buttons and double taps</summary>
 
-На [странице релизов](https://github.com/Tor-del/TellMeFast/releases/latest) выберите **Setup x64** для установки под текущим пользователем или распакуйте **Portable x64** и запустите `TellMeFast.exe`. Выпуски включают .NET 10. Установщик и приложение не подписаны цифровой подписью. Для проверки загрузки сравните результат `Get-FileHash` с `SHA256SUMS.txt`.
+Open **Hotkeys**, click an action, press the new key or mouse button inside the window, then click **Save**. **Esc** cancels capture. **Delete** disables the second or third action.
 
-Двойной щелчок по значку открывает настройки. Выберите голос и нажмите «Прослушать пример». Чтобы приложение запускалось в трее при входе в Windows, включите «Автозапуск» и сохраните настройки.
+- **2×** triggers an action on two presses within 400 ms. Assign the **~ / Ё** key without Shift to enable this automatically. A single unmodified tap returns to the same active window after up to 400 ms. Other bindings reserve the first press too.
+- Navigation keys, the numeric keypad, F1–F11, F13–F24 and Caps Lock work on their own. A bound Caps Lock press does not change case. Letters and top-row digits require Ctrl or Alt.
+- Middle and side buttons work alone or with modifiers. Left and right clicks require Ctrl, Alt or Shift.
 
-## Интерфейс и плеер
+Shortcuts override their usual actions globally. Uncheck **Enable hotkeys** in the tray menu to release them all, even after a restart. The player and tray commands remain available.
 
-В разделе «Интерфейс» выберите системную, светлую или тёмную тему и нажмите «Сохранить». По умолчанию оформление следует теме приложений Windows. Здесь же можно отключить виджет воспроизведения или прослушать пример.
+</details>
 
-Виджет появляется поверх окон при подготовке речи и исчезает после остановки или завершения чтения. Перетащите его за верхнюю часть. Можно поставить чтение на паузу, продолжить, перейти на 10 секунд вперёд или назад и выбрать позицию на шкале. Пока не все фрагменты получены, знак ≈ обозначает приблизительную длительность. Текст сообщения в виджете не показывается.
+## Make it yours
 
-## Обновление из приложения
+- **Playback** — Drag the floating player by its top edge. Pause, resume, skip 10 seconds in either direction or use the timeline. The ≈ symbol marks an estimate while audio is loading. The player hides the text and closes when playback ends.
+- **Appearance** — Follow the Windows theme, choose light or dark mode, or hide the player. To launch the app at sign-in, enable **Start with Windows** in the sidebar.
+- **Language** — Setup uses the language you select. On first launch, the portable app uses Russian on Russian-language Windows and English elsewhere. Older settings without a language keep Russian. To switch, go to **Настройки → Интерфейс → Язык интерфейса → English → Сохранить**. Changing **Appearance → Language** leaves the voice unchanged.
 
-В меню трея или в настройках откройте «О программе». Здесь видны текущая версия и результат проверки обновлений. Если доступен новый выпуск, его можно установить из этого же окна.
+### Reading rules
 
-Начиная с 1.2.0 TellMeFast запрашивает последний стабильный выпуск GitHub Releases через 15 секунд после запуска и далее раз в сутки. После сетевой ошибки повторяет запрос через час. Для отключения фоновых запросов снимите галочку «Автопроверка обновлений» в меню трея. Проверка не отправляет содержимое буфера обмена, настройки или историю.
+By default, `## **Introduction**` sounds like “Introduction” and Markdown links are read by label. In **Rules**, disable **Read Markdown without formatting** to hear the source text, or skip plain web addresses separately.
 
-1. Нажмите правой кнопкой на значок и выберите «Проверить обновления» или «Обновить до …».
-2. Сохраните изменения настроек до подтверждения. После подтверждения из трея или раздела «О программе» откроется окно с процентом загрузки. До начала проверки файла загрузку можно отменить. При проверке и установке окно показывает текущий этап и закрывается автоматически.
-3. После проверки размера и SHA-256 по метаданным GitHub приложение остановит чтение, обновится и снова появится в трее. Setup обновляет установку текущего пользователя, portable заменяет только EXE в исходной папке. Для portable нужен доступ на запись в эту папку.
+After local Markdown and link cleanup, the pronunciation dictionary applies one replacement per line, from top to bottom. Matches are case-sensitive and can occur inside words. Leave the right side empty to remove a phrase.
 
-Версии до 1.2.0 нужно обновить вручную один раз. Закройте старую копию через «Выход» и установите свежую версию. Настройки и история хранятся отдельно в `%LOCALAPPDATA%\TellMeFast`.
+```text
+SQL => sequel
+API => A P I
+[ad] =>
+```
 
-## Горячие клавиши
+### History and privacy
 
-Caps Lock можно назначить на любую команду отдельно или с Ctrl, Alt и Shift. Режим 2× также поддерживается. Назначенное нажатие не переключает регистр. При отключении горячих клавиш через трей Caps Lock снова работает как обычно.
+Open **History** from the tray or sidebar to replay any of the last 20 readings, delete an entry or clear the list. Replay starts from the beginning with the original voice, speed and pitch, using your current saved volume. It skips text processing.
 
-- Ctrl+Alt+R читает текст из буфера обмена.
-- Ctrl+Alt+S после отпускания клавиш отправляет Ctrl+C активному окну и читает новый текст. Буфер заменяется. Используйте команду только там, где Ctrl+C копирует выделение. В терминале это сочетание может прервать процесс.
-- Ctrl+Alt+X останавливает воспроизведение. Новое чтение также отменяет предыдущее.
+| Stored under `%LOCALAPPDATA%\TellMeFast` | Contents |
+| --- | --- |
+| `settings.json` | Settings and pronunciation dictionary |
+| `history.dat` | Processed text, voice, speed, pitch and time, protected by Windows DPAPI for the current user |
 
-Переключатель **2×** рядом с каждой командой включает двойное нажатие клавиши, сочетания или кнопки мыши за 400 мс. Например, нажмите на сочетание «Скопировать и прочитать», затем один раз на клавишу **~ / Ё** без Shift. Режим 2× включится автоматически. Сохраните настройки, выделите текст в другом окне и дважды нажмите эту клавишу. Одно нажатие без модификаторов возвращается в то же активное окно с задержкой до 400 мс. Остальные назначенные сочетания резервируются целиком, включая первое нажатие.
+The app saves each entry when the first audio chunk arrives. Samples, replays and requests that return no audio leave no entry. If saving fails, history stays in memory. The app caches up to 2 MB of audio per entry in memory. Replaying after a restart or without cached audio sends text to Microsoft again.
 
-Чтобы освободить все сочетания и кнопки мыши, снимите галочку **«Обрабатывать горячие клавиши»** в меню трея. Выбор сохраняется после перезапуска. Чтение из меню и управление плеером остаются доступны.
+Voice lists and synthesis use an unofficial Edge TTS interface that may change. The app connects to `speech.platform.bing.com` and `api.msedgeservices.com` over HTTPS and WSS on port 443.
 
-На вкладке «Горячие клавиши» нажмите кнопку нужной команды, затем клавишу или кнопку мыши внутри окна. Нажмите «Сохранить». Esc отменяет ввод, Delete отключает вторую или третью команду. В окнах с повышенными привилегиями используйте ручное копирование.
+## Downloads and updates
 
-- Page Up, Page Down, Home, End, стрелки, Insert, цифровой блок, F1–F11 и F13–F24 можно назначить без модификаторов. Для букв и цифр верхнего ряда удерживайте Ctrl или Alt.
-- Мышь 3 — нажатие колеса. Мышь 4 и 5 — боковые кнопки. Их можно назначить отдельно или с Ctrl, Alt и Shift. Левая и правая кнопки требуют хотя бы одного из этих модификаторов.
-- Пока TellMeFast запущен, назначенная комбинация действует глобально и заменяет обычное действие. Например, чтобы сохранить прокрутку по Page Down, назначьте Ctrl+Page Down.
+The installer and app are unsigned. To check a download, run `Get-FileHash -Algorithm SHA256 .\<filename>` in PowerShell with the actual file name and compare the hash with its entry in `SHA256SUMS.txt` from the same release.
 
-## Подключение и данные
+Open **About** or choose **Check for updates** from the tray. Save any pending changes before confirming. You can cancel during the download. The app checks the size and SHA-256 against GitHub metadata, stops playback, applies the update and returns to the tray. Portable updates replace only the executable and require write access to its folder.
 
-Текст передаётся по сети в Microsoft Edge TTS. Не отправляйте конфиденциальные данные. Для загрузки каталога нажмите «Все голоса». Сервис использует неофициальный интерфейс, который может измениться. Для голосов и синтеза используются speech.platform.bing.com и api.msedgeservices.com по HTTPS и WSS на порту 443. В папке Vendor находится библиотека ScreenReader.Edge из плагина APEX ChatD с поддержкой резервного подключения. В этой копии добавлена передача высоты тона в SpeechRequest и SSML. Лицензии и исходники находятся в Vendor. Звук воспроизводится через NAudio. Настройки и словарь сохраняются в %LOCALAPPDATA%\TellMeFast\settings.json.
+Since v1.2.0, the app checks GitHub Releases 15 seconds after startup, then daily, retrying after an hour on network errors. These checks omit your clipboard, history and settings. Uncheck **Check for updates automatically** in the tray to turn them off. For older versions, exit the app and install the latest release manually once.
 
-## История
+## Build from source
 
-Откройте «История» из трея или боковой панели. После получения первого аудиофрагмента приложение сохраняет обработанный текст, голос, скорость, тон и время. В истории остаются 20 последних сообщений. Нажмите ▶ для повтора с начала, даже если исходное чтение прервано. Повтор использует текущую сохранённую громкость и не применяет правила второй раз. Примеры голоса, повторы и запросы без звука не добавляются.
-
-Файл %LOCALAPPDATA%\TellMeFast\history.dat защищён Windows DPAPI текущего пользователя. При ошибке сохранения история доступна в памяти. Можно удалить отдельную запись или очистить список. В памяти хранится до 2 МБ звука на запись. Если звук не сохранился или приложение перезапущено, повторно запрашивается синтез у Microsoft.
-
-## Правила
-
-«Читать Markdown без разметки» включено по умолчанию. Например, `## **Введение**` звучит как «Введение». Из Markdown-ссылок читается подпись. Обычные адреса можно убрать отдельным переключателем. Очистка выполняется локально перед словарём произношения. Для чтения исходного текста отключите эту опцию. Уже сохранённые записи истории повторяются без новой обработки.
-
-Правила выполняются сверху вниз после фильтрации ссылок. Учитывается регистр, совпадения заменяются и внутри слов. Примеры
-
-    GitHub => Гитхаб
-    SQL => эс кью эл
-    [реклама] =>
-
-## Сборка и релизы
-
-GitHub Actions собирает приложение на Windows x64, проверяет интерфейс и историю без обращения к Edge TTS и компилирует установщик Inno Setup. В каждом pull request доступны артефакты сборки. После успешной сборки в `main` новая версия автоматически получает тег и [GitHub Release](https://github.com/Tor-del/TellMeFast/releases). Существующие выпуски не перезаписываются.
-
-Для следующего выпуска измените `<Version>` в `TellMeFast.csproj` на новую версию в формате `X.Y.Z` и отправьте изменение в `main`. Повторный запуск доступен на вкладке [Actions](https://github.com/Tor-del/TellMeFast/actions/workflows/windows.yml).
-
-Локальная сборка требует Windows x64, .NET 10 SDK, PowerShell 7 и Inno Setup 6.3+ с `ISCC.exe` в PATH.
+On Windows x64, install the .NET 10 SDK, PowerShell 7 and Inno Setup 6.3 or later. Make sure `ISCC.exe` is on your `PATH`.
 
 ```powershell
 ./scripts/build.ps1
 ```
 
-Результат находится в `artifacts/dist`. Проверку реального синтеза можно запустить отдельно командой `dotnet run -- --test network`. Она отправляет короткую тестовую фразу в Edge TTS.
+If the SDK reports `SourceRoot.RevisionId` is not a valid commit hash in a SHA-256 checkout, set `$env:EnableSourceControlManagerQueries = 'false'` in the current PowerShell session and retry.
 
-## Компоненты
+The [build script](scripts/build.ps1) runs offline tests and writes the installer, portable ZIP and checksums to `artifacts/dist`. The optional `dotnet run -- --test network` sends a short test phrase to Edge TTS.
 
-- [Markdig](Markdig-LICENSE.txt) — разбор Markdown, лицензия BSD-2-Clause.
+Open a pull request against `main`. [GitHub Actions](https://github.com/Tor-del/TellMeFast/actions/workflows/windows.yml) builds the app, tests both upgrade paths and uploads the packages. For a release, bump `<Version>` in `TellMeFast.csproj` to a new `X.Y.Z`. After a successful build on `main`, the workflow creates the tag and [release](https://github.com/Tor-del/TellMeFast/releases). Existing releases stay intact.
 
-- [ScreenReader.Edge и ScreenReader.Speech](Vendor/THIRD-PARTY-NOTICES.md) — исходники, изменения и лицензии включены в репозиторий.
-- [NAudio](NAudio-LICENSE.txt) — воспроизведение звука, лицензия MIT.
+### Third-party components
+
+- [Markdig](Markdig-LICENSE.txt) parses Markdown (BSD-2-Clause).
+- [NAudio](NAudio-LICENSE.txt) plays audio (MIT).
+- [ScreenReader.Edge and ScreenReader.Speech](Vendor/THIRD-PARTY-NOTICES.md) connect to Edge TTS. The vendored source includes pitch support and licensing notices.
