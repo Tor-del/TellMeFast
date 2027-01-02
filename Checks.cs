@@ -113,6 +113,65 @@ static class Checks
         Check(System.Text.Json.JsonSerializer.Deserialize<Options>(System.Text.Json.JsonSerializer.Serialize(saved))==saved);
         Console.WriteLine("Keyboard and mouse mappings OK");
     }
+    sealed class ExportProgress(Action<int> report) : IProgress<int>
+    {
+        public void Report(int percent)=>report(percent);
+    }
+
+    static void CheckHistoryExport(Options options)
+    {
+        const string raw="  ## **SQL**\r\n\r\nhttps://example.com  ";
+        var entry=Recent.FromInput(raw,options);
+        var restored=JsonSerializer.Deserialize<Recent>(JsonSerializer.Serialize(entry))!;
+        Check(restored.Text=="эс кью эл" && restored.CopyText==raw);
+        var legacy=JsonSerializer.Deserialize<Recent>(JsonSerializer.Serialize(new {
+            entry.Text,entry.Voice,entry.Rate,entry.Pitch,entry.When
+        }))!;
+        Check(legacy.OriginalText==null && legacy.CopyText==entry.Text && legacy.CopyHint==Ui.CopyProcessed);
+
+        var longEntry=Recent.FromInput(new string('a',1000),options);
+        Check(Speech.Parts(longEntry.Text).Count()==2);
+        // Two MPEG-2 Layer III frames at 24 kHz, 48 kbps, with distinct padding data.
+        byte[] first=new byte[144];
+        first[0]=0xff; first[1]=0xf3; first[2]=0x64; first[3]=0xc0;
+        byte[] second=first.ToArray();
+        second[^1]=1;
+        longEntry.Cache.Add(1,second);
+        longEntry.Cache.Add(0,first);
+        var dir=Directory.CreateTempSubdirectory("TellMeFast-");
+        var path=Path.Combine(dir.FullName,"test.mp3");
+        try
+        {
+            File.WriteAllText(path,"previous");
+            using var cancel=new CancellationTokenSource();
+            try
+            {
+                AudioExport.Save(longEntry,path,new ExportProgress(_=>cancel.Cancel()),cancel.Token).GetAwaiter().GetResult();
+                throw new Exception("Export ignored cancellation");
+            }
+            catch(OperationCanceledException) when(cancel.IsCancellationRequested) { }
+            Check(File.ReadAllText(path)=="previous" && dir.GetFiles().Length==1);
+            using(File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None))
+            {
+                try
+                {
+                    AudioExport.Save(longEntry,path,new ExportProgress(_=>{}),default).GetAwaiter().GetResult();
+                    throw new Exception("Export replaced a locked file");
+                }
+                catch(Exception e) when(e is IOException or UnauthorizedAccessException) { }
+            }
+            Check(File.ReadAllText(path)=="previous" && dir.GetFiles().Length==1);
+            var progress=new List<int>();
+            AudioExport.Save(longEntry,path,new ExportProgress(progress.Add),default).GetAwaiter().GetResult();
+            Check(progress.SequenceEqual([50,100]) && File.ReadAllBytes(path).SequenceEqual(first.Concat(second)));
+            using var stream=File.OpenRead(path);
+            Check(NAudio.Wave.Mp3Frame.LoadFromStream(stream).SampleRate==24000);
+            Check(NAudio.Wave.Mp3Frame.LoadFromStream(stream).RawData.SequenceEqual(second));
+        }
+        finally { File.Delete(path); dir.Delete(); }
+        Console.WriteLine("Original text, legacy history, MP3 ordering and cancellation OK");
+    }
+
     public static void Run(string[] args)
     {
         try
@@ -152,13 +211,14 @@ static class Checks
             Check(EdgeSpeechClient.ParseAudioFrame("\0\nPath:audioABC"u8).SequenceEqual("ABC"u8.ToArray()));
             Check(EdgeSpeechClient.ToServiceVoiceName(o.Voice).Contains("SvetlanaNeural"));
             Console.WriteLine("Rules, chunks, ScreenReader.Edge OK");
+            CheckHistoryExport(o);
             var history=new RecentHistory(Path.GetFullPath("obj/test-history.dat"));
             if(args.Contains("ui"))
             {
                 ApplicationConfiguration.Initialize();
                 Recent? repeated=null;
                 for(int n=0;n<21;n++)
-                    history.Add(new Recent(n%2==0 ? "Это пример текста, который можно снова прослушать с начала, даже если чтение прервалось." : "Сообщение "+n, o.Voice,n,0,DateTimeOffset.Now));
+                    history.Add(Recent.FromInput(n%2==0 ? "Это **пример** текста, который можно снова прослушать с начала, даже если чтение прервалось." : "Сообщение "+n, o with { Rate=n }));
                 Check(history.Items.Count==20 && history.Items[0].Rate==20);
                 var testOptions=o with { Read=Keys.PageDown, Selection=Keys.Control|Keys.XButton1, Stop=Keys.MButton, DoubleRead=true };
                 var f=new Settings(testOptions,(_,_)=>{},_=>{},()=>{},history,r=>repeated=r);
@@ -228,6 +288,17 @@ static class Checks
                     }
                 }
                 var actions=Buttons(row).ToArray();
+                var copyButton=actions.Single(b=>b.ToolTip?.ToString()==Ui.CopyOriginal);
+                var exportButton=actions.Single(b=>b.ToolTip?.ToString()==Ui.SaveAudio);
+                Check(copyButton.IsEnabled && exportButton.IsEnabled);
+                f.Clear.IsEnabled=false;
+                Check(!exportButton.IsEnabled);
+                f.Clear.IsEnabled=true;
+                if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true")
+                {
+                    Click(copyButton);
+                    Check(Clipboard.GetText()==first.OriginalText && first.OriginalText!=first.Text);
+                }
                 var click=new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent);
                 actions.Single(b=>b.ToolTip?.ToString()=="Слушать с начала").RaiseEvent(click);
                 Check(repeated==first);
@@ -308,7 +379,8 @@ static class Checks
                 if(history.Warning==null)
                 {
                     var restored=new RecentHistory(Path.GetFullPath("obj/test-history.dat"));
-                    Check(restored.Items.Count==19 && restored.Items[0].Text==history.Items[0].Text);
+                    Check(restored.Items.Count==19 && restored.Items[1].Text==history.Items[1].Text &&
+                        restored.Items[1].OriginalText==history.Items[1].OriginalText);
                     Console.WriteLine("DPAPI persistence OK");
                 }
                 else Console.WriteLine("DPAPI unavailable");
@@ -343,7 +415,19 @@ static class Checks
             if(args.Contains("network"))
             {
                 using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(45));
-                Console.WriteLine(Speech.Fetch("Проверка.",o,timeout.Token).GetAwaiter().GetResult().Length);
+                var entry=Recent.FromInput("Проверка.".PadRight(420)+"Проверка.",o with { CleanMarkdown=false });
+                var path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".mp3");
+                try
+                {
+                    var first=Speech.Fetch("Проверка.",o,timeout.Token).GetAwaiter().GetResult();
+                    entry.Cache.Add(0,first);
+                    AudioExport.Save(entry,path,new ExportProgress(_=>{}),timeout.Token).GetAwaiter().GetResult();
+                    Check(entry.Cache.Find(1) is { Length: >0 } second && File.ReadAllBytes(path).SequenceEqual(first.Concat(second)));
+                    using var reader=new NAudio.Wave.Mp3FileReader(path);
+                    Check(reader.TotalTime.TotalSeconds>0 && reader.WaveFormat.SampleRate==24000);
+                    Console.WriteLine($"Edge TTS and partial-cache MP3 export OK ({reader.TotalTime.TotalSeconds:F2}s)");
+                }
+                finally { File.Delete(path); }
             }
         }
         catch(Exception e) { Console.WriteLine(e); Environment.ExitCode=1; }

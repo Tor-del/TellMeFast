@@ -68,15 +68,28 @@
     </StackPanel>
     <Grid Name="HistoryPage" Grid.Row="1" Visibility="Collapsed">
      <Grid.RowDefinitions><RowDefinition Height="50"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-     <Button Content="{x:Static loc:Ui.Clear}" Name="Clear" HorizontalAlignment="Right" VerticalAlignment="Top" Click="ClearHistory" Height="34"/>
-     <TextBlock Text="{x:Static loc:Ui.HistoryHint}" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,7,0,0"/>
+     <DockPanel VerticalAlignment="Top">
+      <Button DockPanel.Dock="Right" Content="{x:Static loc:Ui.Clear}" Name="Clear" Click="ClearHistory" Height="34"/>
+      <TextBlock Text="{x:Static loc:Ui.HistoryHint}" FontSize="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+     </DockPanel>
      <TextBlock Name="Empty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Text="{x:Static loc:Ui.EmptyHistory}"/>
      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <ItemsControl Name="Recents"><ItemsControl.ItemTemplate><DataTemplate>
        <Border Style="{StaticResource Card}" Margin="0,0,6,9" Padding="14,10">
         <DockPanel>
-         <Button DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Margin="8,0,0,0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE74D;" Click="RemoveItem" ToolTip="{x:Static loc:Ui.Delete}"/>
-         <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Width="37" Height="37" Padding="0" Margin="8,0,0,0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE768;" Click="Repeat" ToolTip="{x:Static loc:Ui.Replay}"/>
+         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" TextElement.FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets">
+          <StackPanel.Resources>
+           <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="8,0,0,0"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+           </Style>
+          </StackPanel.Resources>
+          <Button Style="{StaticResource Primary}" Width="37" Height="37" Padding="0" Margin="8,0,0,0" Content="&#xE768;" Click="Repeat" ToolTip="{x:Static loc:Ui.Replay}" AutomationProperties.Name="{x:Static loc:Ui.Replay}"/>
+          <Button Content="&#xE8C8;" Click="CopyItem" ToolTip="{Binding CopyHint}"/>
+          <Button Content="&#xE896;" Click="SaveAudio" ToolTip="{x:Static loc:Ui.SaveAudio}" IsEnabled="{Binding IsEnabled, ElementName=Clear}"/>
+          <Button Content="&#xE74D;" Click="RemoveItem" ToolTip="{x:Static loc:Ui.Delete}" IsEnabled="{Binding IsEnabled, ElementName=Clear}"/>
+         </StackPanel>
          <StackPanel><TextBlock Text="{Binding Caption}" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,0,5"/><TextBlock Text="{Binding Preview}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="42" LineHeight="20" LineStackingStrategy="BlockLineHeight"/></StackPanel>
         </DockPanel>
        </Border>
@@ -128,8 +141,10 @@
      </Border>
     </StackPanel>
     <DockPanel Grid.Row="2" LastChildFill="True">
+     <Button Name="CancelExport" DockPanel.Dock="Right" Content="{x:Static loc:Ui.CancelExport}" Click="CancelAudio" Visibility="Collapsed" VerticalAlignment="Bottom"/>
      <Button Name="Save" DockPanel.Dock="Right" Style="{StaticResource Primary}" Padding="26,0" Content="{x:Static loc:Ui.Save}" VerticalAlignment="Bottom" Click="Apply"/>
      <Button DockPanel.Dock="Right" Margin="12,0,10,0" Content="{x:Static loc:Ui.StopButton}" Name="HistoryStop" Click="Stop" Visibility="Collapsed" VerticalAlignment="Bottom"/>
+     <TextBlock Name="ExportProgress" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,9,10,0" Visibility="Collapsed" FontSize="13"/>
      <TextBlock Name="Status" VerticalAlignment="Center" Margin="0,9,10,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="54" FontSize="13" Foreground="{DynamicResource Warning}"/>
     </DockPanel>
    </Grid>

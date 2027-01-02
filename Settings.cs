@@ -21,9 +21,15 @@ partial class Settings : Window
     readonly FrameworkElement[] pages;
     int capture=-1;
     bool? startupChange;
+    CancellationTokenSource? export;
     public bool Capturing => capture>=0 && IsActive;
     public static string KeyText(Keys k) => Shortcuts.Label(k);
-    public void ShowStatus(string message) { Status.Text=message; Status.ToolTip=string.IsNullOrEmpty(message)?null:message; }
+    public void ShowStatus(string message, bool success=false)
+    {
+        Status.Text=message;
+        Status.ToolTip=string.IsNullOrEmpty(message)?null:message;
+        Status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty,success?"Ink":"Warning");
+    }
 
     internal Settings(Options o, Action<Options,bool?> save, Action<Options> preview, Action stop, RecentHistory history, Action<Recent> replay)
     {
@@ -66,7 +72,7 @@ partial class Settings : Window
         AutoStart.Click+=(_,_)=>startupChange=AutoStart.IsChecked;
         Recents.ItemsSource=history.Items;
         history.Items.CollectionChanged+=HistoryChanged;
-        Closed+=(_,_)=>{ history.Items.CollectionChanged-=HistoryChanged; appearance.Dispose(); };
+        Closed+=(_,_)=>{ export?.Cancel(); history.Items.CollectionChanged-=HistoryChanged; appearance.Dispose(); };
         RefreshHistory();
         SelectPage(0);
     }
@@ -141,8 +147,10 @@ partial class Settings : Window
     void HistoryChanged(object? sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs e)=>RefreshHistory();
     void RefreshHistory()
     {
-        Clear.IsEnabled=history.Items.Count!=0;
-        Empty.Visibility=Clear.IsEnabled?Visibility.Collapsed:Visibility.Visible;
+        Clear.IsEnabled=history.Items.Count!=0 && export==null;
+        Empty.Visibility=history.Items.Count==0?Visibility.Visible:Visibility.Collapsed;
+        Save.Visibility=export==null?Visibility.Visible:Visibility.Collapsed;
+        CancelExport.Visibility=ExportProgress.Visibility=export==null?Visibility.Collapsed:Visibility.Visible;
     }
     void Drag(object sender, MouseButtonEventArgs e)
     {
@@ -167,6 +175,48 @@ partial class Settings : Window
     void Preview(object sender,RoutedEventArgs e)=>preview(Current());
     void Stop(object sender,RoutedEventArgs e)=>stop();
     void Repeat(object sender,RoutedEventArgs e)=>replay((Recent)((Button)sender).DataContext);
+    void CopyItem(object sender,RoutedEventArgs e)
+    {
+        var entry=(Recent)((Button)sender).DataContext;
+        try
+        {
+            System.Windows.Forms.Clipboard.SetText(entry.CopyText);
+            ShowStatus(entry.OriginalText==null ? Ui.ProcessedCopied : Ui.OriginalCopied,true);
+        }
+        catch(System.Runtime.InteropServices.ExternalException) { ShowStatus(Ui.CopyError); }
+    }
+    void CancelAudio(object sender,RoutedEventArgs e)=>export?.Cancel();
+    async void SaveAudio(object sender,RoutedEventArgs e)
+    {
+        if(export!=null) return;
+        var entry=(Recent)((Button)sender).DataContext;
+        var dialog=new Microsoft.Win32.SaveFileDialog {
+            Title=Ui.SaveAudio, Filter="MP3 (*.mp3)|*.mp3", DefaultExt=".mp3",
+            FileName=$"TellMeFast {entry.When.ToLocalTime():yyyy-MM-dd HH-mm-ss}.mp3"
+        };
+        using var cancel=new CancellationTokenSource();
+        try
+        {
+            if(dialog.ShowDialog(this)!=true) return;
+            export=cancel;
+            ShowStatus("");
+            ExportProgress.Text=Ui.SavingAudio(0);
+            RefreshHistory();
+            var progress=new Progress<int>(p=>{
+                if(export==cancel) ExportProgress.Text=Ui.SavingAudio(p);
+            });
+            string path=dialog.FileName;
+            await Task.Run(()=>AudioExport.Save(entry,path,progress,cancel.Token));
+            ShowStatus(Ui.AudioSaved,true);
+        }
+        catch(OperationCanceledException) when(cancel.IsCancellationRequested) { ShowStatus(""); }
+        catch(Exception ex) { ShowStatus(Ui.AudioError+Speech.Describe(ex)); }
+        finally
+        {
+            export=null;
+            RefreshHistory();
+        }
+    }
     void RemoveItem(object sender,RoutedEventArgs e)
     {
         history.Remove((Recent)((Button)sender).DataContext);
