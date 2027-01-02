@@ -21,6 +21,6 @@
     <Resource Include="assets/icon.png" />
     <EmbeddedResource Include="NAudio-LICENSE.txt" />
     <PackageReference Include="Markdig" Version="1.5.1" />
-    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio" Version="3.4.0" />
   </ItemGroup>
 </Project>
