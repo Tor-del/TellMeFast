@@ -58,9 +58,9 @@ partial class Player : Window
     internal void Refresh()
     {
         var state=playback.State;
-        Stage.Text=state.Paused?"Пауза":state.Loading?"Подготовка речи…":"Воспроизведение";
+        Stage.Text=state.Paused?Ui.Paused:state.Loading?Ui.Preparing:Ui.Playing;
         Pause.Content=state.Paused?"\uE768":"\uE769";
-        Pause.ToolTip=state.Paused?"Продолжить":"Пауза";
+        Pause.ToolTip=state.Paused?Ui.Resume:Ui.Paused;
         if (!dragging)
         {
             refreshing=true;

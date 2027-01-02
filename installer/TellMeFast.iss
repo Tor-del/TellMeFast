@@ -3,7 +3,8 @@
 #endif
 [Setup]
 AppId={{63B79B31-C4B2-4A5D-8839-1208E8D55164}
-AppName=TellMeFast
+AppName=Tell Me Fast
+ShowLanguageDialog=yes
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}.0
 AppPublisher=Tor-del
@@ -38,13 +39,14 @@ Source: "..\artifacts\app\licenses\*"; DestDir: "{app}\licenses"; Flags: recurse
 
 [Registry]
 Root: HKCU; Subkey: "Software\Tor-del\TellMeFast"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\Tor-del\TellMeFast"; ValueType: string; ValueName: "InstallLanguage"; ValueData: "{language}"; Flags: createvalueifdoesntexist uninsdeletevalue uninsdeletekeyifempty
 
 [Icons]
-Name: "{userprograms}\TellMeFast"; Filename: "{app}\TellMeFast.exe"
-Name: "{userdesktop}\TellMeFast"; Filename: "{app}\TellMeFast.exe"; Tasks: desktopicon
+Name: "{userprograms}\Tell Me Fast"; Filename: "{app}\TellMeFast.exe"
+Name: "{userdesktop}\Tell Me Fast"; Filename: "{app}\TellMeFast.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\TellMeFast.exe"; Description: "{cm:LaunchProgram,TellMeFast}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\TellMeFast.exe"; Description: "{cm:LaunchProgram,Tell Me Fast}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 procedure CurUninstallStepChanged(Step: TUninstallStep);

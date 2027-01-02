@@ -41,7 +41,7 @@ sealed class RecentHistory
             foreach(var entry in (JsonSerializer.Deserialize<Recent[]>(data)??[]).Take(Limit))
                 Items.Add(entry);
         }
-        catch(Exception) { Warning="Не удалось открыть сохранённую историю."; }
+        catch(Exception) { Warning=Ui.HistoryError; }
     }
     public void Add(Recent entry)
     {
@@ -72,6 +72,6 @@ sealed class RecentHistory
             }
             Warning=null;
         }
-        catch(Exception) { Warning="Изменения истории остались только в памяти. Не удалось обновить файл."; }
+        catch(Exception) { Warning=Ui.HistorySaveError; }
     }
 }

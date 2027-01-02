@@ -2,13 +2,13 @@ sealed partial class Tray
 {
     static readonly string AutoOff = Path.Combine(Folder,"updates.disabled");
     readonly ToolStripMenuItem updateItem = new() { Visible=false };
-    readonly ToolStripMenuItem checkItem = new($"Проверить обновления…  (v{Release.Current})");
-    readonly ToolStripMenuItem autoItem = new("Автопроверка обновлений");
+    readonly ToolStripMenuItem checkItem = new(Ui.CheckMenu(Release.Current));
+    readonly ToolStripMenuItem autoItem = new(Ui.AutoUpdates);
     readonly System.Windows.Forms.Timer updateTimer = new();
     readonly CancellationTokenSource lifetime = new();
     Release? available;
     bool checking, updating;
-    string updateStatus="Проверка через GitHub Releases.";
+    string updateStatus=Ui.UpdateSource;
 
     void StartUpdateChecks()
     {
@@ -25,7 +25,7 @@ sealed partial class Tray
                 if (autoItem.Checked) ScheduleCheck(TimeSpan.FromSeconds(2));
                 else updateTimer.Stop();
             }
-            catch(Exception e) { MessageBox.Show(e.Message,"TellMeFast"); }
+            catch(Exception e) { MessageBox.Show(e.Message,"Tell Me Fast"); }
         };
         updateTimer.Tick+=(_,_)=>{
             updateTimer.Stop();
@@ -52,12 +52,12 @@ sealed partial class Tray
     void RefreshUpdateItems()
     {
         checkItem.Enabled=!checking && !updating;
-        checkItem.Text=checking ? "Проверка обновлений…" : $"Проверить обновления…  (v{Release.Current})";
+        checkItem.Text=checking ? Ui.Checking : Ui.CheckMenu(Release.Current);
         updateItem.Visible=available!=null;
         updateItem.Enabled=!checking && !updating;
-        updateItem.Text=updating ? "Загрузка обновления…" : $"Обновить до {available?.Version}…";
-        window?.SetUpdateState(checking ? "Проверка GitHub Releases…" :
-            updating ? updateItem.Text! : available!=null ? $"Доступна версия {available.Version}." : updateStatus,
+        updateItem.Text=updating ? Ui.Downloading : Ui.UpdateMenu(available?.Version);
+        window?.SetUpdateState(checking ? Ui.CheckingGithub :
+            updating ? updateItem.Text! : available!=null ? Ui.Available(available.Version) : updateStatus,
             available?.Version,checking || updating);
     }
 
@@ -74,17 +74,17 @@ sealed partial class Tray
             success=true;
             bool notify=latest!=null && latest.Version!=available?.Version;
             available=latest;
-            updateStatus="Установлена последняя версия.";
+            updateStatus=Ui.Current;
             if (manual && !inline && latest==null)
-                MessageBox.Show($"Установлена последняя версия TellMeFast {Release.Current}.","TellMeFast");
+                MessageBox.Show(Ui.CurrentVersion(Release.Current),"Tell Me Fast");
             else if (!manual && notify)
-                icon.ShowBalloonTip(7000,"TellMeFast",$"Доступна версия {latest!.Version}. Выберите «Обновить» в меню трея.",ToolTipIcon.Info);
+                icon.ShowBalloonTip(7000,"Tell Me Fast",Ui.Notification(latest!.Version),ToolTipIcon.Info);
         }
         catch(Exception e)
         {
-            updateStatus="Не удалось проверить GitHub Releases. "+e.Message;
+            updateStatus=Ui.CheckFailed+e.Message;
             if (manual && !inline && !exiting) MessageBox.Show(updateStatus,
-                "TellMeFast",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                "Tell Me Fast",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
         finally
         {
@@ -104,13 +104,13 @@ sealed partial class Tray
         if (checking || updating || available is not Release release || exiting) return;
         updating=true;
         RefreshUpdateItems();
-        string warning=window?.IsLoaded==true ? "\nНесохранённые изменения в настройках будут потеряны." : "";
+        string warning=window?.IsLoaded==true ? Ui.Unsaved : "";
         try
         {
             var size=release.Size/1048576d;
-            if (MessageBox.Show($"Обновить TellMeFast с {Release.Current} до {release.Version}?\n\n"+
-                $"Приложение загрузит {size:F1} МБ с GitHub, остановит чтение и перезапустится в трее. "+
-                "Настройки и история сохранятся."+warning,"Обновление TellMeFast",MessageBoxButtons.YesNo,
+            if (MessageBox.Show(Ui.ConfirmUpdate(Release.Current, release.Version)+
+                Ui.UpdateInfo(size)+
+                Ui.KeepData+warning,Ui.UpdateTitle,MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
             updateDialog=new UpdateDialog(release.Version,options.Theme);
             if(window?.IsVisible==true)
@@ -123,7 +123,7 @@ sealed partial class Tray
         }
         catch(Exception e)
         {
-            if (!exiting) MessageBox.Show("Не удалось установить обновление. "+e.Message,"TellMeFast",
+            if (!exiting) MessageBox.Show(Ui.InstallError+e.Message,"Tell Me Fast",
                 MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
         finally

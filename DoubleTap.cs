@@ -62,7 +62,7 @@ sealed class SpecialKeys : IDisposable
         if (bindings.Count>0 && hook==0)
         {
             hook=SetWindowsHookExW(13,callback,GetModuleHandleW(0),0);
-            if(hook==0) throw new InvalidOperationException($"Не удалось включить обработку специальных клавиш ({Marshal.GetLastWin32Error()}).");
+            if(hook==0) throw new InvalidOperationException(Ui.SpecialKeysError(Marshal.GetLastWin32Error()));
         }
         Bindings=bindings;
         timer.Stop();

@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/icon.png" width="100" alt="TellMeFast"></p>
 
-# TellMeFast
+# Tell Me Fast
 
 [![Windows build and release](https://github.com/Tor-del/TellMeFast/actions/workflows/windows.yml/badge.svg)](https://github.com/Tor-del/TellMeFast/actions/workflows/windows.yml)
 [![Release](https://img.shields.io/github/v/release/Tor-del/TellMeFast)](https://github.com/Tor-del/TellMeFast/releases/latest)
@@ -8,6 +8,10 @@
 Озвучивание выделенного текста и буфера обмена через Microsoft Edge TTS. Приложение живёт в трее Windows, поддерживает глобальные сочетания клавиш, словарь произношения и историю чтения.
 
 ## Установка
+
+При первой установке язык интерфейса задаёт выбор в Inno Setup. Сменить его можно в **Настройки → Интерфейс → Язык интерфейса**. Нажмите «Сохранить». Голос озвучивания выбирается отдельно. Portable при первом запуске использует русский для русскоязычной Windows и английский для остальных языков. Существующие настройки без указания языка сохраняют русский интерфейс.
+
+**English** · Select English in Setup or go to **Настройки → Интерфейс → Язык интерфейса → English → Сохранить**. Switch languages later under **Settings → Appearance → Language**. Your selected voice stays the same.
 
 На [странице релизов](https://github.com/Tor-del/TellMeFast/releases/latest) выберите **Setup x64** для установки под текущим пользователем или распакуйте **Portable x64** и запустите `TellMeFast.exe`. Выпуски включают .NET 10. Установщик и приложение не подписаны цифровой подписью. Для проверки загрузки сравните результат `Get-FileHash` с `SHA256SUMS.txt`.
 

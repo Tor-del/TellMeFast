@@ -63,11 +63,11 @@ static class UpdateInstaller
             UseShellExecute=false, WorkingDirectory=dir, RedirectStandardOutput=true,
             RedirectStandardInput=true, CreateNoWindow=true, ArgumentList={"--update-worker"}
         };
-        using var child = Process.Start(start) ?? throw new IOException("Не удалось запустить обновление.");
+        using var child = Process.Start(start) ?? throw new IOException(Ui.StartError);
         using var input = child.StandardInput;
-        input.WriteLine($"{Environment.ProcessId} {version} {digest} {theme}");
+        input.WriteLine($"{Environment.ProcessId} {version} {digest} {theme} {Ui.Language}");
         var result = await child.StandardOutput.ReadLineAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(60),ct);
-        if (result!="READY") throw new IOException("Не удалось подготовить обновление. Проверьте доступ к папке приложения.");
+        if (result!="READY") throw new IOException(Ui.PrepareError);
         ct.ThrowIfCancellationRequested();
         input.WriteLine("APPLY");
     }
@@ -78,11 +78,11 @@ static class UpdateInstaller
         using var archive = new ZipArchive(zip,ZipArchiveMode.Read,true);
         var item = archive.GetEntry("TellMeFast.exe");
         if (item == null || item.Length is <=0 or > Release.MaxBytes)
-            throw new InvalidDataException("В архиве отсутствует корректный TellMeFast.exe.");
+            throw new InvalidDataException(Ui.ArchiveError);
         using var input = item.Open();
         using var output = new FileStream(destination,FileMode.CreateNew,FileAccess.Write);
         input.CopyTo(output);
-        if (output.Length!=item.Length) throw new InvalidDataException("Неполный файл обновления.");
+        if (output.Length!=item.Length) throw new InvalidDataException(Ui.Partial);
     }
 
     static bool MatchesVersion(string path, Version version)
@@ -111,7 +111,7 @@ static class UpdateInstaller
     {
         UseShellExecute=false,
         ArgumentList={"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/NORESTARTAPPLICATIONS",
-            "/NOCLOSEAPPLICATIONS","/SP-","/DIR="+directory}
+            "/NOCLOSEAPPLICATIONS","/SP-",Ui.Language=="en"?"/LANG=english":"/LANG=russian","/DIR="+directory}
     };
 
     internal static void RunWorker()
@@ -125,7 +125,8 @@ static class UpdateInstaller
         try
         {
             var args = Console.ReadLine()?.Split(' ');
-            if (args is not [var pid,var tag,var hash,var mode] || !Version.TryParse(tag,out var version) || version<=Release.Current) return;
+            if (args is not [var pid,var tag,var hash,var mode,var language] || !Version.TryParse(tag,out var version) || version<=Release.Current) return;
+            Ui.Apply(language);
             if(!Enum.TryParse<ThemeMode>(mode,out var theme)) return;
             using var parent = Process.GetProcessById(int.Parse(pid));
             target = parent.MainModule!.FileName;
@@ -145,7 +146,7 @@ static class UpdateInstaller
                 if (!MatchesVersion(pending,version)) return;
             }
             var dialog=new UpdateDialog(version,theme);
-            dialog.Busy("Установка обновления","После установки TellMeFast снова появится в трее.");
+            dialog.Busy(Ui.Installing,Ui.RestartHint);
             Console.WriteLine("READY");
             Console.Out.Flush();
             if (Console.ReadLine()!="APPLY") return;
@@ -154,10 +155,10 @@ static class UpdateInstaller
                 stopped=true;
                 if (installed)
                 {
-                    using var setup=Process.Start(SetupCommand(package,folder)) ?? throw new IOException("Не удалось запустить Setup.");
+                    using var setup=Process.Start(SetupCommand(package,folder)) ?? throw new IOException(Ui.SetupError);
                     await setup.WaitForExitAsync();
                     if (setup.ExitCode!=0 || !MatchesVersion(target,version))
-                        throw new IOException($"Setup завершился с кодом {setup.ExitCode}. Проверьте установленную версию.");
+                        throw new IOException(Ui.SetupExit(setup.ExitCode));
                 }
                 else
                 {
@@ -177,7 +178,7 @@ static class UpdateInstaller
                 StartTray(target!,dir);
             }
             catch { /* Leave the backup available for recovery. */ }
-            MessageBox.Show("Не удалось обновить TellMeFast. "+ex.Message,"TellMeFast",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            MessageBox.Show(Ui.UpdateError+ex.Message,"Tell Me Fast",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
         finally
         {

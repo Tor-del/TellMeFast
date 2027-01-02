@@ -26,18 +26,18 @@ static class Shortcuts
 
     public static string Label(Keys key)
     {
-        if (key == Keys.None) return "Отключено";
+        if (key == Keys.None) return Ui.Disabled;
         var label = (key & Keys.KeyCode) switch
         {
             Keys.PageDown => "Page Down",
             Keys.CapsLock => "Caps Lock",
-            Keys.Oemtilde => "~ / Ё",
+            Keys.Oemtilde => Ui.Tilde,
             Keys.PageUp => "Page Up",
-            Keys.LButton => "ЛКМ",
-            Keys.RButton => "ПКМ",
-            Keys.MButton => "Мышь 3",
-            Keys.XButton1 => "Мышь 4",
-            Keys.XButton2 => "Мышь 5",
+            Keys.LButton => Ui.LeftClick,
+            Keys.RButton => Ui.RightClick,
+            Keys.MButton => Ui.Mouse3,
+            Keys.XButton1 => Ui.Mouse4,
+            Keys.XButton2 => Ui.Mouse5,
             _ => null
         };
         if (label == null) return new KeysConverter().ConvertToString(key)!;
@@ -89,7 +89,7 @@ sealed class MouseShortcuts : IDisposable
         {
             hook = SetWindowsHookExW(14, callback, GetModuleHandleW(0), 0);
             if (hook == 0) throw new InvalidOperationException(
-                $"Не удалось включить кнопки мыши (ошибка Windows {Marshal.GetLastWin32Error()}).");
+                Ui.MouseError(Marshal.GetLastWin32Error()));
         }
         Bindings = bindings;
         if (bindings.Count == 0) Dispose();

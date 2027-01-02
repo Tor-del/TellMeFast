@@ -10,7 +10,7 @@ partial class UpdateDialog : Window
         InitializeComponent();
         var appearance=new Appearance(this);
         appearance.Set(mode);
-        Versions.Text=$"TellMeFast   {Release.Current}  →  {version}";
+        Versions.Text=$"Tell Me Fast   {Release.Current}  →  {version}";
         Closed+=(_,_)=>appearance.Dispose();
         Closing+=(_,e)=>{
             if(finished) return;
@@ -25,7 +25,7 @@ partial class UpdateDialog : Window
     {
         if(download==null || !Abort.IsEnabled) return;
         Abort.IsEnabled=false;
-        Stage.Text="Отмена загрузки…";
+        Stage.Text=Ui.Cancelling;
         download.Cancel();
     }
 
@@ -34,9 +34,9 @@ partial class UpdateDialog : Window
         if(finished || download?.IsCancellationRequested==true) return;
         Bar.Value=percent;
         Percent.Text=$"{percent}%";
-        Stage.Text="Загрузка обновления";
-        Detail.Text=$"С GitHub Releases · {size/1048576d:F1} МБ";
-        if(percent==100) Busy("Проверка обновления","Проверяем SHA-256 и готовим файлы к установке.");
+        Stage.Text=Ui.Download;
+        Detail.Text=Ui.DownloadSize(size/1048576d);
+        if(percent==100) Busy(Ui.Verify,Ui.VerifyInfo);
     }
 
     internal void Busy(string title,string detail)

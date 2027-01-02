@@ -11,6 +11,7 @@ static class Checks
     // Compiled only in the throwaway old version on the hosted Windows runner.
     public static void UpgradeFixture(string package, Version version)
     {
+        Ui.Apply("en");
         try
         {
             var dir=Directory.CreateDirectory(Path.Combine(UpdateInstaller.Root,Guid.NewGuid().ToString("N")));
@@ -77,6 +78,7 @@ static class Checks
         finally { File.Delete(temp); }
         var start=UpdateInstaller.SetupCommand("Setup.exe",@"C:\Example Path");
         Check(start.ArgumentList.Contains(@"/DIR=C:\Example Path") && start.ArgumentList.Contains("/NORESTART"));
+        Check(start.ArgumentList.Contains("/LANG=russian"));
         Console.WriteLine("Release selection, redirects, SHA-256, portable extraction and setup arguments OK");
     }
     static void CheckShortcuts()
@@ -116,6 +118,9 @@ static class Checks
         try
         {
             CheckShortcuts();
+            Check(Ui.Resolve(null,"english","ru")=="en" && Ui.Resolve(null,"russian","en")=="ru");
+            Check(Ui.Resolve("ru","english","en")=="ru" && Ui.Resolve("en","russian","ru")=="en");
+            Check(Ui.Resolve(null,null,"ru")=="ru" && Ui.Resolve(null,null,"de")=="en");
             CheckUpdates();
             var legacy=JsonSerializer.Deserialize<Options>("{}")!;
             Check(legacy.ShowWidget && legacy.Theme==ThemeMode.System);
@@ -252,6 +257,29 @@ static class Checks
                 }
                 Console.WriteLine("Modal update progress with and without settings owner OK");
                 f.Close();
+                Ui.Apply("en");
+                Options? savedLanguage=null;
+                var english=new Settings(testOptions, (saved,_)=>savedLanguage=saved,_=>{},()=>{},history,_=>{});
+                english.Show();
+                Check(english.Languages.SelectedIndex==1 && english.Save.Content.ToString()=="Save");
+                Check(english.CleanMarkdown.Content.ToString()=="Read Markdown without formatting");
+                Check(english.Shortcut1.Content.ToString()=="Ctrl+Mouse 4" && Ui.EnableKeys=="Enable hotkeys");
+                for(int page=0;page<6;page++)
+                {
+                    english.SelectPage(page);
+                    english.UpdateLayout();
+                    var image=new RenderTargetBitmap(870,578,96,96,PixelFormats.Pbgra32);
+                    image.Render(english.Frame);
+                    var png=new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(image));
+                    using var output=File.Create($"obj/en{page}.png");
+                    png.Save(output);
+                }
+                english.Languages.SelectedIndex=0;
+                Click(english.Save);
+                Check(savedLanguage?.UiLanguage=="ru" && savedLanguage.Voice==testOptions.Voice);
+                Ui.Apply("ru");
+                Console.WriteLine("Installer defaults, English interface and language selection OK");
                 bool stopped=false;
                 foreach(var mode in new[]{ThemeMode.Light,ThemeMode.Dark})
                 {

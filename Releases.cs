@@ -22,7 +22,7 @@ sealed record Release(Version Version, Uri Url, long Size, string Digest, bool I
         if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean()) return null;
         var tag = root.GetProperty("tag_name").GetString() ?? "";
         if (!Regex.IsMatch(tag, @"\Av[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}\z"))
-            throw new InvalidDataException("Неизвестный формат версии GitHub.");
+            throw new InvalidDataException(Ui.BadVersion);
         var version = Version.Parse(tag[1..]);
         if (version <= current) return null;
         var name = $"TellMeFast-{version}-" + (installed ? "Setup-x64.exe" : "Portable-x64.zip");
@@ -31,15 +31,15 @@ sealed record Release(Version Version, Uri Url, long Size, string Digest, bool I
         {
             if (asset.GetProperty("name").GetString() != name) continue;
             if (asset.GetProperty("browser_download_url").GetString() != url)
-                throw new InvalidDataException("Неожиданный адрес загрузки обновления.");
+                throw new InvalidDataException(Ui.BadAddress);
             var size = asset.GetProperty("size").GetInt64();
-            if (size is <= 0 or > MaxBytes) throw new InvalidDataException("Недопустимый размер обновления.");
+            if (size is <= 0 or > MaxBytes) throw new InvalidDataException(Ui.BadSize);
             if (!asset.TryGetProperty("digest",out var field) || field.GetString() is not string digest ||
                 !Regex.IsMatch(digest, @"\Asha256:[a-fA-F0-9]{64}\z"))
-                throw new InvalidDataException("GitHub не предоставил SHA-256 для проверки обновления.");
+                throw new InvalidDataException(Ui.MissingHash);
             return new Release(version,new Uri(url),size,digest[7..],installed);
         }
-        throw new InvalidDataException("В выпуске пока нет подходящего файла. Повторите проверку позже.");
+        throw new InvalidDataException(Ui.MissingAsset);
     }
 
     internal static async Task<Release?> Latest(bool installed, CancellationToken ct)
@@ -47,7 +47,7 @@ sealed record Release(Version Version, Uri Url, long Size, string Digest, bool I
         var url = $"https://api.github.com/repos/{Repository}/releases/latest";
         using var response = await Http.GetAsync(url, ct).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
-            throw new IOException("GitHub ограничил запросы. Повторите проверку позже.");
+            throw new IOException(Ui.RateLimit);
         response.EnsureSuccessStatusCode();
         return Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false), Current, installed);
     }
@@ -68,7 +68,7 @@ sealed record Release(Version Version, Uri Url, long Size, string Digest, bool I
             if ((int)response.StatusCode is >=300 and <400)
             {
                 if (response.Headers.Location is not Uri next || !AllowedRedirect(next))
-                    throw new InvalidDataException("GitHub вернул недопустимое перенаправление.");
+                    throw new InvalidDataException(Ui.BadRedirect);
                 url = next;
                 continue;
             }
@@ -78,7 +78,7 @@ sealed record Release(Version Version, Uri Url, long Size, string Digest, bool I
             await CopyVerified(source,dest,progress,token).ConfigureAwait(false);
             return;
         }
-        throw new IOException("Слишком много перенаправлений при загрузке.");
+        throw new IOException(Ui.TooManyRedirects);
     }
 
     internal async Task CopyVerified(Stream source, Stream dest, IProgress<int>? progress, CancellationToken ct)
@@ -92,13 +92,13 @@ sealed record Release(Version Version, Uri Url, long Size, string Digest, bool I
             int n = await source.ReadAsync(buffer,ct).ConfigureAwait(false);
             if (n==0) break;
             received += n;
-            if (received>Size) throw new InvalidDataException("Размер файла превышает указанный GitHub.");
+            if (received>Size) throw new InvalidDataException(Ui.SizeMismatch);
             hash.AppendData(buffer,0,n);
             await dest.WriteAsync(buffer.AsMemory(0,n),ct).ConfigureAwait(false);
             int percent = (int)(received*100/Size);
             if (percent!=previous) progress?.Report(previous=percent);
         }
         if (received!=Size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(Digest,StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Проверка SHA-256 не пройдена. Обновление отменено.");
+            throw new InvalidDataException(Ui.HashMismatch);
     }
 }

@@ -34,6 +34,12 @@ foreach ($variant in 'Portable-x64.zip','Setup-x64.exe') {
     if ($variant -like 'Setup*' -and (Get-ItemPropertyValue 'HKCU:\Software\Tor-del\TellMeFast' InstallPath) -ne $dir) {
         throw 'Setup did not register the installation directory.'
     }
+    if ($variant -like 'Setup*') {
+        if ((Get-ItemPropertyValue 'HKCU:\Software\Tor-del\TellMeFast' InstallLanguage) -ne 'english') {
+            throw 'Setup did not record the language selected by the English update fixture.'
+        }
+        Write-Host "Inno Setup language handoff OK"
+    }
     $running.Kill()
     $running.WaitForExit()
     Write-Host "Upgrade and restart OK for $variant"

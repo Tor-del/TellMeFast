@@ -1,5 +1,5 @@
-<Window x:Class="Settings" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Icon="assets/icon.png" Title="TellMeFast" Width="870" Height="578" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+<Window xmlns:loc="clr-namespace:Localization" x:Class="Settings" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Icon="assets/icon.png" Title="Tell Me Fast" Width="870" Height="578" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
  <Window.Resources><ResourceDictionary Source="Controls.xaml"/></Window.Resources>
  <Viewbox Stretch="Uniform"><Grid Width="870" Height="578" x:Name="Frame" MouseLeftButtonDown="Drag">
   <Border x:Name="Backing" Margin="10" Background="#14142338" CornerRadius="35"><Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity=".28"/></Border.Effect></Border>
@@ -15,68 +15,68 @@
     <StackPanel Margin="12,20,12,0">
      <StackPanel Orientation="Horizontal" Margin="6,0,0,33">
       <Image Source="assets/icon.png" Width="41" Height="41" RenderOptions.BitmapScalingMode="HighQuality"/>
-      <TextBlock Text="TellMeFast" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+      <TextBlock Text="Tell Me Fast" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"/>
      </StackPanel>
-     <Button Name="Nav0" Tag="0" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE767;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="Голос"/></StackPanel></Button>
-<Button Name="Nav1" Tag="1" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE765;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="Горячие клавиши"/></StackPanel></Button>
-<Button Name="Nav2" Tag="2" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8AB;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="Правила"/></StackPanel></Button>
-<Button Name="Nav3" Tag="3" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE81C;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="История"/></StackPanel></Button>
-<Button Name="Nav4" Tag="4" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE790;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="Интерфейс"/></StackPanel></Button>
-<Button Name="Nav5" Tag="5" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE946;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="О программе"/></StackPanel></Button>
+     <Button Name="Nav0" Tag="0" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE767;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="{x:Static loc:Ui.Voice}"/></StackPanel></Button>
+<Button Name="Nav1" Tag="1" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE765;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="{x:Static loc:Ui.Hotkeys}"/></StackPanel></Button>
+<Button Name="Nav2" Tag="2" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8AB;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="{x:Static loc:Ui.Rules}"/></StackPanel></Button>
+<Button Name="Nav3" Tag="3" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE81C;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="{x:Static loc:Ui.History}"/></StackPanel></Button>
+<Button Name="Nav4" Tag="4" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE790;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="{x:Static loc:Ui.Interface}"/></StackPanel></Button>
+<Button Name="Nav5" Tag="5" Click="Navigate" Height="43" Margin="0,0,0,5" Padding="14,0" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE946;" FontSize="18" Width="30" VerticalAlignment="Center"/><TextBlock Text="{x:Static loc:Ui.About}"/></StackPanel></Button>
     </StackPanel>
     <StackPanel VerticalAlignment="Bottom" Margin="19,0,19,24">
-     <CheckBox Name="AutoStart" Content="Автозапуск" FontWeight="SemiBold"/>
-     <TextBlock Text="При входе в Windows приложение откроется в трее." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,8,2,0"/>
+     <CheckBox Name="AutoStart" Content="{x:Static loc:Ui.Startup}" FontWeight="SemiBold"/>
+     <TextBlock Text="{x:Static loc:Ui.StartupHint}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,8,2,0"/>
     </StackPanel>
    </Grid>
    <Grid Grid.Column="2" Margin="26,20,26,22">
     <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition Height="*"/><RowDefinition Height="66"/></Grid.RowDefinitions>
     <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="28" VerticalAlignment="Top"/>
-    <Button HorizontalAlignment="Right" Padding="0" Width="34" Height="34" VerticalAlignment="Top" Click="Dismiss" ToolTip="Закрыть без сохранения" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE711;"/>
+    <Button HorizontalAlignment="Right" Padding="0" Width="34" Height="34" VerticalAlignment="Top" Click="Dismiss" ToolTip="{x:Static loc:Ui.Close}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE711;"/>
     <StackPanel Name="VoicePage" Grid.Row="1">
      <Border Style="{StaticResource Card}"><StackPanel>
-      <TextBlock Text="Голос Edge TTS" FontWeight="SemiBold" Margin="0,1,0,9"/>
-      <DockPanel><Button Name="Refresh" DockPanel.Dock="Right" Margin="10,0,0,0" Click="LoadVoices" Content="Все голоса"/><ComboBox Name="Voices" Height="41"/></DockPanel>
+      <TextBlock Text="{x:Static loc:Ui.EdgeVoice}" FontWeight="SemiBold" Margin="0,1,0,9"/>
+      <DockPanel><Button Name="Refresh" DockPanel.Dock="Right" Margin="10,0,0,0" Click="LoadVoices" Content="{x:Static loc:Ui.Voices}"/><ComboBox Name="Voices" Height="41"/></DockPanel>
      </StackPanel></Border>
      <Border Style="{StaticResource Card}" Margin="0,13,0,0">
-      <StackPanel><DockPanel Height="43"><TextBlock Text="Скорость" VerticalAlignment="Center" Width="99"/><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="68" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock Width="45" TextAlignment="Right" Text="{Binding Value,ElementName=Level0,StringFormat=F0}"/><TextBlock Text="%"/></StackPanel><Slider Name="Level0" Minimum="-50" Maximum="100" AutomationProperties.Name="Скорость"/></DockPanel>
-<DockPanel Height="43"><TextBlock Text="Тон" VerticalAlignment="Center" Width="99"/><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="68" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock Width="45" TextAlignment="Right" Text="{Binding Value,ElementName=Level1,StringFormat=F0}"/><TextBlock Text=" Гц"/></StackPanel><Slider Name="Level1" Minimum="-50" Maximum="50" AutomationProperties.Name="Тон"/></DockPanel>
-<DockPanel Height="43"><TextBlock Text="Громкость" VerticalAlignment="Center" Width="99"/><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="68" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock Width="45" TextAlignment="Right" Text="{Binding Value,ElementName=Level2,StringFormat=F0}"/><TextBlock Text="%"/></StackPanel><Slider Name="Level2" Minimum="0" Maximum="100" AutomationProperties.Name="Громкость"/></DockPanel></StackPanel>
+      <StackPanel><DockPanel Height="43"><TextBlock Text="{x:Static loc:Ui.Speed}" VerticalAlignment="Center" Width="99"/><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="68" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock Width="45" TextAlignment="Right" Text="{Binding Value,ElementName=Level0,StringFormat=F0}"/><TextBlock Text="%"/></StackPanel><Slider Name="Level0" Minimum="-50" Maximum="100" AutomationProperties.Name="{x:Static loc:Ui.Speed}"/></DockPanel>
+<DockPanel Height="43"><TextBlock Text="{x:Static loc:Ui.Pitch}" VerticalAlignment="Center" Width="99"/><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="68" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock Width="45" TextAlignment="Right" Text="{Binding Value,ElementName=Level1,StringFormat=F0}"/><TextBlock Text="{x:Static loc:Ui.Hz}"/></StackPanel><Slider Name="Level1" Minimum="-50" Maximum="50" AutomationProperties.Name="{x:Static loc:Ui.Pitch}"/></DockPanel>
+<DockPanel Height="43"><TextBlock Text="{x:Static loc:Ui.Volume}" VerticalAlignment="Center" Width="99"/><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="68" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock Width="45" TextAlignment="Right" Text="{Binding Value,ElementName=Level2,StringFormat=F0}"/><TextBlock Text="%"/></StackPanel><Slider Name="Level2" Minimum="0" Maximum="100" AutomationProperties.Name="{x:Static loc:Ui.Volume}"/></DockPanel></StackPanel>
      </Border>
-     <StackPanel Orientation="Horizontal" Margin="0,16,0,0"><Button Click="Preview" Padding="20,0"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE768;" VerticalAlignment="Center" Foreground="{DynamicResource Link}" Margin="0,0,8,0"/><TextBlock Text="Прослушать пример"/></StackPanel></Button><Button Content="Стоп" Margin="10,0,0,0" Click="Stop"/></StackPanel>
-     <TextBlock Margin="3,12,0,0" FontSize="12" Foreground="{DynamicResource Muted}" Text="Для озвучивания текст отправляется в Microsoft Edge TTS."/>
+     <StackPanel Orientation="Horizontal" Margin="0,16,0,0"><Button Click="Preview" Padding="20,0"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE768;" VerticalAlignment="Center" Foreground="{DynamicResource Link}" Margin="0,0,8,0"/><TextBlock Text="{x:Static loc:Ui.Preview}"/></StackPanel></Button><Button Content="{x:Static loc:Ui.StopButton}" Margin="10,0,0,0" Click="Stop"/></StackPanel>
+     <TextBlock Margin="3,12,0,0" FontSize="12" Foreground="{DynamicResource Muted}" Text="{x:Static loc:Ui.Privacy}"/>
     </StackPanel>
     <StackPanel Name="KeysPage" Grid.Row="1" Visibility="Collapsed">
      <Border Style="{StaticResource Card}"><StackPanel>
-      <DockPanel Height="58"><CheckBox Name="Twice0" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Width="74" Content="2×" ToolTip="Двойное нажатие за 400 мс"/><Button Name="Shortcut0" Tag="0" Width="185" DockPanel.Dock="Right" Click="BindShortcut" LostKeyboardFocus="LostShortcut"/><TextBlock Text="Читать буфер обмена" VerticalAlignment="Center"/></DockPanel>
-<DockPanel Height="58"><CheckBox Name="Twice1" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Width="74" Content="2×" ToolTip="Двойное нажатие за 400 мс"/><Button Name="Shortcut1" Tag="1" Width="185" DockPanel.Dock="Right" Click="BindShortcut" LostKeyboardFocus="LostShortcut"/><TextBlock Text="Скопировать и прочитать" VerticalAlignment="Center"/></DockPanel>
-<DockPanel Height="58"><CheckBox Name="Twice2" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Width="74" Content="2×" ToolTip="Двойное нажатие за 400 мс"/><Button Name="Shortcut2" Tag="2" Width="185" DockPanel.Dock="Right" Click="BindShortcut" LostKeyboardFocus="LostShortcut"/><TextBlock Text="Остановить чтение" VerticalAlignment="Center"/></DockPanel>
+      <DockPanel Height="58"><CheckBox Name="Twice0" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Width="74" Content="2×" ToolTip="{x:Static loc:Ui.DoubleHint}"/><Button Name="Shortcut0" Tag="0" Width="185" DockPanel.Dock="Right" Click="BindShortcut" LostKeyboardFocus="LostShortcut"/><TextBlock Text="{x:Static loc:Ui.Clipboard}" VerticalAlignment="Center"/></DockPanel>
+<DockPanel Height="58"><CheckBox Name="Twice1" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Width="74" Content="2×" ToolTip="{x:Static loc:Ui.DoubleHint}"/><Button Name="Shortcut1" Tag="1" Width="185" DockPanel.Dock="Right" Click="BindShortcut" LostKeyboardFocus="LostShortcut"/><TextBlock Text="{x:Static loc:Ui.Selection}" VerticalAlignment="Center"/></DockPanel>
+<DockPanel Height="58"><CheckBox Name="Twice2" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Width="74" Content="2×" ToolTip="{x:Static loc:Ui.DoubleHint}"/><Button Name="Shortcut2" Tag="2" Width="185" DockPanel.Dock="Right" Click="BindShortcut" LostKeyboardFocus="LostShortcut"/><TextBlock Text="{x:Static loc:Ui.StopReading}" VerticalAlignment="Center"/></DockPanel>
      </StackPanel></Border>
-     <TextBlock TextWrapping="Wrap" Margin="14,16,14,0" LineHeight="20" Text="Нажмите на сочетание, затем клавишу или кнопку мыши. Включите 2× для двух нажатий за 400 мс. Для клавиши ~ / Ё этот режим включается автоматически. Esc отменяет ввод, Delete отключает вторую или третью команду."/>
-     <TextBlock TextWrapping="Wrap" Margin="14,15,14,0" LineHeight="22" Text="Вторая команда отправляет Ctrl+C активному окну и заменяет текст в буфере обмена."/>
+     <TextBlock TextWrapping="Wrap" Margin="14,16,14,0" LineHeight="20" Text="{x:Static loc:Ui.ShortcutsHint}"/>
+     <TextBlock TextWrapping="Wrap" Margin="14,15,14,0" LineHeight="22" Text="{x:Static loc:Ui.SelectionHint}"/>
     </StackPanel>
     <StackPanel Name="RulesPage" Grid.Row="1" Visibility="Collapsed">
      <Border Style="{StaticResource Card}"><StackPanel>
-      <CheckBox Name="CleanMarkdown" Content="Читать Markdown без разметки" ToolTip="Озвучивать заголовки, списки и подписи ссылок без служебных символов."/>
-      <CheckBox Name="Skip" Margin="0,10,0,0" Content="Пропускать ссылки HTTP, HTTPS и www"/>
+      <CheckBox Name="CleanMarkdown" Content="{x:Static loc:Ui.Markdown}" ToolTip="{x:Static loc:Ui.MarkdownHint}"/>
+      <CheckBox Name="Skip" Margin="0,10,0,0" Content="{x:Static loc:Ui.SkipLinks}"/>
      </StackPanel></Border>
      <Border Style="{StaticResource Card}" Margin="0,14,0,0"><StackPanel>
-      <TextBlock Text="Словарь произношения" FontWeight="SemiBold"/>
-      <TextBlock TextWrapping="Wrap" Margin="0,8,0,14" LineHeight="20" Text="По одной замене на строку, например SQL => эс кью эл. Пустая замена удаляет фразу. Регистр учитывается."/>
+      <TextBlock Text="{x:Static loc:Ui.Dictionary}" FontWeight="SemiBold"/>
+      <TextBlock TextWrapping="Wrap" Margin="0,8,0,14" LineHeight="20" Text="{x:Static loc:Ui.DictionaryHint}"/>
       <Border CornerRadius="14" Background="{DynamicResource Inset}" BorderBrush="{DynamicResource Rim}" BorderThickness="1" Padding="12"><TextBox Name="Rules" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" Height="114" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" SpellCheck.IsEnabled="False"/></Border>
      </StackPanel></Border>
     </StackPanel>
     <Grid Name="HistoryPage" Grid.Row="1" Visibility="Collapsed">
      <Grid.RowDefinitions><RowDefinition Height="50"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-     <Button Content="Очистить" Name="Clear" HorizontalAlignment="Right" VerticalAlignment="Top" Click="ClearHistory" Height="34"/>
-     <TextBlock Text="Последние 20 сообщений · на этом компьютере" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,7,0,0"/>
-     <TextBlock Name="Empty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Здесь появятся прочитанные сообщения."/>
+     <Button Content="{x:Static loc:Ui.Clear}" Name="Clear" HorizontalAlignment="Right" VerticalAlignment="Top" Click="ClearHistory" Height="34"/>
+     <TextBlock Text="{x:Static loc:Ui.HistoryHint}" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,7,0,0"/>
+     <TextBlock Name="Empty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Text="{x:Static loc:Ui.EmptyHistory}"/>
      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <ItemsControl Name="Recents"><ItemsControl.ItemTemplate><DataTemplate>
        <Border Style="{StaticResource Card}" Margin="0,0,6,9" Padding="14,10">
         <DockPanel>
-         <Button DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Margin="8,0,0,0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE74D;" Click="RemoveItem" ToolTip="Удалить"/>
-         <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Width="37" Height="37" Padding="0" Margin="8,0,0,0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE768;" Click="Repeat" ToolTip="Слушать с начала"/>
+         <Button DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Margin="8,0,0,0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE74D;" Click="RemoveItem" ToolTip="{x:Static loc:Ui.Delete}"/>
+         <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Width="37" Height="37" Padding="0" Margin="8,0,0,0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE768;" Click="Repeat" ToolTip="{x:Static loc:Ui.Replay}"/>
          <StackPanel><TextBlock Text="{Binding Caption}" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,0,5"/><TextBlock Text="{Binding Preview}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="42" LineHeight="20" LineStackingStrategy="BlockLineHeight"/></StackPanel>
         </DockPanel>
        </Border>
@@ -86,20 +86,23 @@
     <StackPanel Name="InterfacePage" Grid.Row="1" Visibility="Collapsed">
      <Border Style="{StaticResource Card}" Padding="18,16">
       <StackPanel>
-       <TextBlock Text="Тема оформления" FontWeight="SemiBold" Margin="0,0,0,12"/>
+       <TextBlock Text="{x:Static loc:Ui.Theme}" FontWeight="SemiBold" Margin="0,0,0,12"/>
        <UniformGrid Rows="1">
-        <Button Name="Theme0" Tag="0" Click="ChooseTheme" Height="48" Padding="4,0" Margin="3,0"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7F4;" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBlock Text="Системная"/></StackPanel></Button>
-        <Button Name="Theme1" Tag="1" Click="ChooseTheme" Height="48" Padding="4,0" Margin="3,0"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE706;" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBlock Text="Светлая"/></StackPanel></Button>
-        <Button Name="Theme2" Tag="2" Click="ChooseTheme" Height="48" Padding="4,0" Margin="3,0"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE708;" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBlock Text="Тёмная"/></StackPanel></Button>
+        <Button ToolTip="{x:Static loc:Ui.ThemeHint}" Name="Theme0" Tag="0" Click="ChooseTheme" Height="42" Padding="4,0" Margin="3,0"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7F4;" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBlock Text="{x:Static loc:Ui.SystemTheme}"/></StackPanel></Button>
+        <Button Name="Theme1" Tag="1" Click="ChooseTheme" Height="42" Padding="4,0" Margin="3,0"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE706;" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBlock Text="{x:Static loc:Ui.Light}"/></StackPanel></Button>
+        <Button Name="Theme2" Tag="2" Click="ChooseTheme" Height="42" Padding="4,0" Margin="3,0"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE708;" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBlock Text="{x:Static loc:Ui.Dark}"/></StackPanel></Button>
        </UniformGrid>
-       <TextBlock Text="Системная тема следует настройкам приложений Windows." FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,14,0,0" TextWrapping="Wrap"/>
+       <DockPanel Margin="0,10,0,0">
+        <ComboBox Name="Languages" Height="36" Width="177" DockPanel.Dock="Right" AutomationProperties.Name="{x:Static loc:Ui.LanguageLabel}"/>
+        <TextBlock Text="{x:Static loc:Ui.LanguageLabel}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+       </DockPanel>
       </StackPanel>
      </Border>
      <Border Style="{StaticResource Card}" Padding="18,16" Margin="0,14,0,0">
       <StackPanel>
-       <CheckBox Name="ShowWidget" Content="Виджет воспроизведения" FontWeight="SemiBold"/>
-       <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" LineHeight="21" Margin="0,10,0,14" Text="Компактный плеер появляется поверх окон во время озвучивания. Его можно переместить за верхнюю часть."/>
-       <Button Content="Прослушать пример" Click="Preview" HorizontalAlignment="Left"/>
+       <CheckBox Name="ShowWidget" Content="{x:Static loc:Ui.Widget}" FontWeight="SemiBold"/>
+       <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" LineHeight="21" Margin="0,7,0,10" Text="{x:Static loc:Ui.WidgetHint}"/>
+       <Button Content="{x:Static loc:Ui.Preview}" Click="Preview" HorizontalAlignment="Left"/>
       </StackPanel>
      </Border>
     </StackPanel>
@@ -109,24 +112,24 @@
        <StackPanel Orientation="Horizontal">
         <Image Source="assets/icon.png" Width="70" Height="70" RenderOptions.BitmapScalingMode="HighQuality"/>
         <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
-         <TextBlock Text="TellMeFast" FontSize="23" FontWeight="SemiBold"/>
+         <TextBlock Text="Tell Me Fast" FontSize="23" FontWeight="SemiBold"/>
          <TextBlock Name="VersionLabel" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
         </StackPanel>
        </StackPanel>
-       <TextBlock Text="Озвучивание выделенного текста и буфера обмена через Microsoft Edge TTS." Margin="0,15,0,0" LineHeight="21" TextWrapping="Wrap"/>
+       <TextBlock Text="{x:Static loc:Ui.Description}" Margin="0,15,0,0" LineHeight="21" TextWrapping="Wrap"/>
       </StackPanel>
      </Border>
      <Border Style="{StaticResource Card}" Margin="0,14,0,0" Padding="21,16">
       <StackPanel>
-       <TextBlock Text="Обновления" FontWeight="SemiBold"/>
+       <TextBlock Text="{x:Static loc:Ui.Updates}" FontWeight="SemiBold"/>
        <TextBlock Name="UpdateStatus" TextWrapping="Wrap" LineHeight="20" MaxHeight="60" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" Margin="0,7,0,13"/>
-       <Button Name="UpdateButton" Content="Проверить обновления" HorizontalAlignment="Left" Click="RequestUpdate" Style="{StaticResource Primary}" Padding="20,0"/>
+       <Button Name="UpdateButton" Content="{x:Static loc:Ui.CheckUpdates}" HorizontalAlignment="Left" Click="RequestUpdate" Style="{StaticResource Primary}" Padding="20,0"/>
       </StackPanel>
      </Border>
     </StackPanel>
     <DockPanel Grid.Row="2" LastChildFill="True">
-     <Button Name="Save" DockPanel.Dock="Right" Style="{StaticResource Primary}" Padding="26,0" Content="Сохранить" VerticalAlignment="Bottom" Click="Apply"/>
-     <Button DockPanel.Dock="Right" Margin="12,0,10,0" Content="Стоп" Name="HistoryStop" Click="Stop" Visibility="Collapsed" VerticalAlignment="Bottom"/>
+     <Button Name="Save" DockPanel.Dock="Right" Style="{StaticResource Primary}" Padding="26,0" Content="{x:Static loc:Ui.Save}" VerticalAlignment="Bottom" Click="Apply"/>
+     <Button DockPanel.Dock="Right" Margin="12,0,10,0" Content="{x:Static loc:Ui.StopButton}" Name="HistoryStop" Click="Stop" Visibility="Collapsed" VerticalAlignment="Bottom"/>
      <TextBlock Name="Status" VerticalAlignment="Center" Margin="0,9,10,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="54" FontSize="13" Foreground="{DynamicResource Warning}"/>
     </DockPanel>
    </Grid>

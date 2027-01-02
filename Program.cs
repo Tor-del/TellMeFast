@@ -16,9 +16,10 @@ static class Program
 #endif
         if (args is ["--tray","--updated",var worker]) _=UpdateInstaller.CleanupWorker(worker);
         if (args is ["--test", ..]) { Checks.Run(args); return; }
+        Ui.Initialize();
         using var mutex = new Mutex(true, @"Local\TellMeFast.Tray", out bool first);
         bool quiet = args.Contains("--tray");
-        if (!first) { if (!quiet) MessageBox.Show("TellMeFast уже запущен. Откройте настройки через значок в трее.", "TellMeFast"); return; }
+        if (!first) { if (!quiet) MessageBox.Show(Ui.AlreadyRunning, "Tell Me Fast"); return; }
         ApplicationConfiguration.Initialize();
         using var app = new Tray(quiet);
         Application.Run(app);
@@ -86,10 +87,10 @@ sealed class Hotkeys : NativeWindow, IDisposable
         var modes=o.Doubles();
         var twice=bindings.Where((k,i)=>k!=Keys.None && modes[i]).ToHashSet();
         var desired = bindings.Where(k => k != Keys.None).ToArray();
-        if (desired.Distinct().Count() != desired.Length) throw new Exception("Для каждой команды выберите своё сочетание.");
+        if (desired.Distinct().Count() != desired.Length) throw new Exception(Ui.Duplicate);
         foreach(var key in desired)
             if(!Shortcuts.Allowed(key,twice.Contains(key)))
-                throw new Exception($"Для {Settings.KeyText(key)} включите 2× или выберите другое сочетание.");
+                throw new Exception(Ui.RequireDouble(Settings.KeyText(key)));
         if(!o.HotkeysEnabled) { desired=[]; twice.Clear(); }
         var previousSpecial=special.Bindings;
         var nextSpecial=desired.Where(k=>k==Keys.Oemtilde || (k & Keys.KeyCode)==Keys.CapsLock).ToHashSet();
@@ -129,7 +130,7 @@ sealed class Hotkeys : NativeWindow, IDisposable
         }
         foreach (var key in ids.Keys.Except(desired).ToArray()) Remove(key);
         if (conflicts.Count != 0) throw Conflict();
-        Exception Conflict() => new Exception("Не удалось зарегистрировать " + string.Join(", ", conflicts) + ". Выберите другое сочетание.");
+        Exception Conflict() => new Exception(Ui.RegisterError + string.Join(", ", conflicts) + Ui.ChooseAnother);
     }
     public void Dispose()
     {
@@ -144,7 +145,7 @@ sealed partial class Tray : ApplicationContext
 {
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TellMeFast");
     static readonly string FileName = Path.Combine(Folder, "settings.json");
-    readonly NotifyIcon icon = new() { Text = "TellMeFast", Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Visible = true };
+    readonly NotifyIcon icon = new() { Text = "Tell Me Fast", Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Visible = true };
     readonly ContextMenuStrip menu = new();
     readonly Hotkeys keys = new();
     Options options = new();
@@ -167,8 +168,8 @@ sealed partial class Tray : ApplicationContext
         };
         void Report(string error)
         {
-            if (quiet) icon.ShowBalloonTip(5000, "TellMeFast", error, ToolTipIcon.Warning);
-            else MessageBox.Show(error, "TellMeFast");
+            if (quiet) icon.ShowBalloonTip(5000, "Tell Me Fast", error, ToolTipIcon.Warning);
+            else MessageBox.Show(error, "Tell Me Fast");
         }
         bool show = !File.Exists(FileName);
         try
@@ -177,6 +178,7 @@ sealed partial class Tray : ApplicationContext
             Validate(options);
         }
         catch (Exception e) { options = new(); show = true; Report(e.Message); }
+        options=options with { UiLanguage=Ui.Language };
         try { keys.Apply(options, () => {}, true); }
         catch (Exception e) { show = true; Report(e.Message); }
         UpdateMenu();
@@ -187,7 +189,7 @@ sealed partial class Tray : ApplicationContext
     {
         if (o.Rate is < -50 or > 100 || o.Pitch is < -50 or > 50 || o.Volume is < 0 or > 100 ||
             string.IsNullOrWhiteSpace(o.Voice) || o.Rules == null || o.Read == Keys.None)
-            throw new Exception("Проверьте параметры голоса и клавиши чтения.");
+            throw new Exception(Ui.InvalidSettings);
         o.Prepare("");
     }
     void SaveOptions(Options o,bool? startup)
@@ -199,31 +201,39 @@ sealed partial class Tray : ApplicationContext
             Startup.Commit(startup, () => File.Move(FileName + ".tmp", FileName, true));
             options = o;
         });
+        if(o.UiLanguage!=null && o.UiLanguage!=Ui.Language)
+        {
+            Ui.Apply(o.UiLanguage);
+            autoItem.Text=Ui.AutoUpdates;
+            updateStatus=Ui.UpdateSource;
+            if(active!=null) icon.Text=Ui.Reading;
+            RefreshUpdateItems();
+        }
         UpdateMenu();
     }
     void ToggleHotkeys()
     {
         try { SaveOptions(options with { HotkeysEnabled=!options.HotkeysEnabled },null); }
-        catch(Exception ex) { MessageBox.Show(ex.Message,"TellMeFast"); }
+        catch(Exception ex) { MessageBox.Show(ex.Message,"Tell Me Fast"); }
     }
     void UpdateMenu()
     {
         menu.Items.Clear();
         string Label(Keys key,bool twice) => !options.HotkeysEnabled || key==Keys.None ? "" :
             (twice ? "2× " : "")+Settings.KeyText(key);
-        menu.Items.Add(new ToolStripMenuItem("Читать буфер", null, (_, _) => Speak(options)) { ShortcutKeyDisplayString = Label(options.Read,options.DoubleRead) });
-        menu.Items.Add(new ToolStripMenuItem("Остановить", null, (_, _) => Cancel()) { ShortcutKeyDisplayString = Label(options.Stop,options.DoubleStop) });
+        menu.Items.Add(new ToolStripMenuItem(Ui.Read, null, (_, _) => Speak(options)) { ShortcutKeyDisplayString = Label(options.Read,options.DoubleRead) });
+        menu.Items.Add(new ToolStripMenuItem(Ui.Stop, null, (_, _) => Cancel()) { ShortcutKeyDisplayString = Label(options.Stop,options.DoubleStop) });
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem("Обрабатывать горячие клавиши",null,(_,_)=>ToggleHotkeys()) { Checked=options.HotkeysEnabled });
-        menu.Items.Add("История…", null, (_, _) => OpenSettings(3));
-        menu.Items.Add("Настройки…" , null, (_, _) => OpenSettings());
-        menu.Items.Add("О программе…", null, (_, _) => OpenSettings(5));
+        menu.Items.Add(new ToolStripMenuItem(Ui.EnableKeys,null,(_,_)=>ToggleHotkeys()) { Checked=options.HotkeysEnabled });
+        menu.Items.Add(Ui.HistoryMenu, null, (_, _) => OpenSettings(3));
+        menu.Items.Add(Ui.SettingsMenu , null, (_, _) => OpenSettings());
+        menu.Items.Add(Ui.AboutMenu, null, (_, _) => OpenSettings(5));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(updateItem);
         menu.Items.Add(checkItem);
         menu.Items.Add(autoItem);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Выход", null, (_, _) => ExitThread());
+        menu.Items.Add(Ui.Exit, null, (_, _) => ExitThread());
     }
     void OpenSettings(int page=0)
     {
@@ -233,7 +243,7 @@ sealed partial class Tray : ApplicationContext
             window = new Settings(options, (o, startup) => {
                 SaveOptions(o with { HotkeysEnabled=options.HotkeysEnabled },startup);
                 ShowPlayer(o);
-            }, o => Speak(o, sample: "Привет! Так звучит мой голос. TellMeFast читает текст из буфера обмена."), Cancel, history,
+            }, o => Speak(o, sample: Ui.Sample), Cancel, history,
                 item => Speak(item.VoiceSettings(options.Volume) with { Theme=options.Theme, ShowWidget=options.ShowWidget }, replay:item));
             window.UpdateRequested+=()=>{
                 if (available==null) CheckLatest(true,true);
@@ -258,15 +268,15 @@ sealed partial class Tray : ApplicationContext
             int[] release = [16,17,18,(int)(shortcut & Keys.KeyCode)];
             for (int i = 0; release.Any(k => GetAsyncKeyState(k) < 0); i++)
             {
-                if (i >= 150) throw new Exception("Отпустите горячие клавиши и попробуйте снова.");
+                if (i >= 150) throw new Exception(Ui.ReleaseKeys);
                 await Task.Delay(20, ct);
             }
-            if (target == IntPtr.Zero || target != GetForegroundWindow()) throw new Exception("Активное окно изменилось.");
+            if (target == IntPtr.Zero || target != GetForegroundWindow()) throw new Exception(Ui.WindowChanged);
             uint before = GetClipboardSequenceNumber();
             SendKeys.SendWait("^c");
             for (int i = 0; before == GetClipboardSequenceNumber(); i++)
             {
-                if (i >= 60) throw new Exception("Не удалось скопировать выделение. Скопируйте текст вручную.");
+                if (i >= 60) throw new Exception(Ui.CannotCopy);
                 await Task.Delay(25, ct);
             }
         }
@@ -281,7 +291,7 @@ sealed partial class Tray : ApplicationContext
             catch (ExternalException) when (i < 9) {}
             await Task.Delay(30, ct);
         }
-        throw new Exception("В буфере обмена нет текста.");
+        throw new Exception(Ui.EmptyClipboard);
     }
     void ShowPlayer(Options o)
     {
@@ -304,7 +314,7 @@ sealed partial class Tray : ApplicationContext
         playback=null;
         player?.Close();
         player=null;
-        icon.Text = "TellMeFast";
+        icon.Text = "Tell Me Fast";
     }
     async void Speak(Options o, bool copy = false, string? sample = null, Recent? replay=null)
     {
@@ -312,13 +322,13 @@ sealed partial class Tray : ApplicationContext
         window?.ShowStatus("");
         using var current = new CancellationTokenSource();
         active = current;
-        icon.Text = "TellMeFast • Чтение";
+        icon.Text = Ui.Reading;
         try
         {
             var raw = replay?.Text ?? sample ?? await ClipboardText(copy, o.Selection, current.Token);
             current.Token.ThrowIfCancellationRequested();
             var text = replay?.Text ?? o.Prepare(raw);
-            if (text.Length == 0) throw new Exception("После применения правил текст пуст.");
+            if (text.Length == 0) throw new Exception(Ui.EmptyResult);
             var entry = replay ?? new Recent(text, o.Voice, o.Rate, o.Pitch, DateTimeOffset.Now);
             var ui = SynchronizationContext.Current!;
             void Started()
@@ -340,7 +350,7 @@ sealed partial class Tray : ApplicationContext
             if (active == current && !exiting)
             {
                 var msg = Speech.Describe(e);
-                icon.ShowBalloonTip(5000, "TellMeFast", msg, ToolTipIcon.Warning);
+                icon.ShowBalloonTip(5000, "Tell Me Fast", msg, ToolTipIcon.Warning);
                 window?.ShowStatus(msg);
             }
         }

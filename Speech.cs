@@ -12,7 +12,7 @@ record Options(string Voice = "ru-RU-SvetlanaNeural", int Rate = 0, int Pitch = 
     Keys Stop = Keys.Control | Keys.Alt | Keys.X,
     ThemeMode Theme = ThemeMode.System, bool ShowWidget = true,
     bool DoubleRead = false, bool DoubleSelection = false, bool DoubleStop = false,
-    bool HotkeysEnabled = true, bool CleanMarkdown = true)
+    bool HotkeysEnabled = true, bool CleanMarkdown = true, string? UiLanguage = null)
 {
     static readonly MarkdownPipeline Pipeline=new MarkdownPipelineBuilder()
         .DisableHtml().UsePipeTables().UseEmphasisExtras(Markdig.Extensions.EmphasisExtras.EmphasisExtraOptions.Strikethrough)
@@ -22,7 +22,7 @@ record Options(string Voice = "ru-RU-SvetlanaNeural", int Rate = 0, int Pitch = 
 
     public string Prepare(string input)
     {
-        if (input.Length > 200000) throw new Exception("Скопируйте фрагмент до 200 000 символов.");
+        if (input.Length > 200000) throw new Exception(Ui.TextLimit);
         var text = Regex.Replace(input, @"[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]", " ");
         if (CleanMarkdown)
             text = Markdown.ToPlainText(text, Pipeline);
@@ -34,10 +34,10 @@ record Options(string Voice = "ru-RU-SvetlanaNeural", int Rate = 0, int Pitch = 
             if (string.IsNullOrWhiteSpace(line)) continue;
             var pair = line.Split("=>", 2, StringSplitOptions.TrimEntries);
             if (pair.Length != 2 || pair[0].Length == 0)
-                throw new Exception($"Правило в строке {number} должно иметь вид «текст => замена».");
+                throw new Exception(Ui.RuleError(number));
             var matches = text.AsSpan().Count(pair[0]);
             if (text.Length + (long)matches * (pair[1].Length - pair[0].Length) > 200000)
-                throw new Exception("После замен текст превышает 200 000 символов.");
+                throw new Exception(Ui.ResultLimit);
             text = text.Replace(pair[0], pair[1], StringComparison.Ordinal);
         }
         return text.Trim();
@@ -50,7 +50,7 @@ static class Speech
     public static string Describe(Exception e)
     {
         if (e.GetBaseException() is SocketException { SocketErrorCode: SocketError.HostNotFound or SocketError.TryAgain or SocketError.NoData })
-            return "DNS не смог определить адрес Edge TTS.";
+            return Ui.DnsError;
         return EdgeSpeechClient.DescribeFailure(e);
     }
 
@@ -84,7 +84,7 @@ static class Speech
         using var audio = new MemoryStream();
         await foreach (var packet in Client.StreamAsync(request, token))
             audio.Write(packet);
-        if (audio.Length==0) throw new IOException("Edge TTS не вернул звук.");
+        if (audio.Length==0) throw new IOException(Ui.NoAudio);
         return audio.ToArray();
     }
 }

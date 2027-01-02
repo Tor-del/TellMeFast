@@ -36,9 +36,11 @@ partial class Settings : Window
         nav=[Nav0,Nav1,Nav2,Nav3,Nav4,Nav5];
         themes=[Theme0,Theme1,Theme2];
         pages=[VoicePage,KeysPage,RulesPage,HistoryPage,InterfacePage,AboutPage];
+        Languages.ItemsSource=new[]{"Русский","English"};
+        Languages.SelectedIndex=Ui.Language=="en"?1:0;
         ShowWidget.IsChecked=o.ShowWidget;
-        VersionLabel.Text=$"Версия {Release.Current}   ·   Windows x64";
-        SetUpdateState("Проверка через GitHub Releases.",null,false);
+        VersionLabel.Text=Ui.VersionLabel(Release.Current);
+        SetUpdateState(Ui.UpdateSource,null,false);
         appearance.Changed+=ApplyTheme;
         appearance.Set(o.Theme);
         ConfigureGlass();
@@ -60,7 +62,7 @@ partial class Settings : Window
         CleanMarkdown.IsChecked=o.CleanMarkdown;
         SetVoices([o.Voice,"ru-RU-SvetlanaNeural","ru-RU-DmitryNeural","en-US-AriaNeural","en-US-GuyNeural"],o.Voice);
         try { AutoStart.IsChecked=Startup.Enabled(); if(AutoStart.IsChecked==true) startupChange=true; }
-        catch(Exception) { AutoStart.IsEnabled=false; ShowStatus("Нет доступа к настройкам автозапуска Windows."); }
+        catch(Exception) { AutoStart.IsEnabled=false; ShowStatus(Ui.StartupError); }
         AutoStart.Click+=(_,_)=>startupChange=AutoStart.IsChecked;
         Recents.ItemsSource=history.Items;
         history.Items.CollectionChanged+=HistoryChanged;
@@ -90,7 +92,7 @@ partial class Settings : Window
     {
         UpdateStatus.Text=message;
         UpdateStatus.ToolTip=message;
-        UpdateButton.Content=next==null ? "Проверить обновления" : $"Обновить до {next}";
+        UpdateButton.Content=next==null ? Ui.CheckUpdates : Ui.UpdateTo(next);
         UpdateButton.IsEnabled=!busy;
     }
 
@@ -150,7 +152,7 @@ partial class Settings : Window
     void Navigate(object sender,RoutedEventArgs e)=>SelectPage(int.Parse((string)((Button)sender).Tag));
     public void SelectPage(int n)
     {
-        string[] titles=["Голос","Горячие клавиши","Правила чтения","История","Интерфейс","О программе"];
+        string[] titles=[Ui.Voice,Ui.Hotkeys,Ui.ReadingRules,Ui.History,Ui.Interface,Ui.About];
         page=n;
         Heading.Text=titles[n];
         for(int i=0;i<pages.Length;i++)
@@ -172,7 +174,7 @@ partial class Settings : Window
     }
     void ClearHistory(object sender,RoutedEventArgs e)
     {
-        if(System.Windows.MessageBox.Show(this,"Удалить все сообщения из истории?","TellMeFast",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
+        if(System.Windows.MessageBox.Show(this,Ui.ClearConfirm,"Tell Me Fast",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
         history.Remove(null);
         ShowStatus(history.Warning??"");
     }
@@ -184,7 +186,7 @@ partial class Settings : Window
     Options Current()=>new((string)Voices.SelectedItem,(int)Level0.Value,(int)Level1.Value,(int)Level2.Value,
         Skip.IsChecked==true,Rules.Text,keys[0],keys[1],keys[2],appearance.Mode,ShowWidget.IsChecked==true,
         Twice0.IsChecked==true,Twice1.IsChecked==true,Twice2.IsChecked==true,
-        CleanMarkdown:CleanMarkdown.IsChecked==true);
+        CleanMarkdown:CleanMarkdown.IsChecked==true,UiLanguage:Languages.SelectedIndex==1?"en":"ru");
     void SetVoices(string[] names,string selected)
     {
         Voices.ItemsSource=names.Append(selected).Distinct().ToArray();
@@ -193,12 +195,12 @@ partial class Settings : Window
     async void LoadVoices(object sender,RoutedEventArgs e)
     {
         Refresh.IsEnabled=false;
-        ShowStatus("Загрузка голосов…");
+        ShowStatus(Ui.LoadingVoices);
         try
         {
             var list=await Speech.Voices();
             SetVoices(list,(string)Voices.SelectedItem);
-            ShowStatus($"Доступно голосов — {list.Length}");
+            ShowStatus(Ui.VoiceCount(list.Length));
             if(IsActive) Voices.IsDropDownOpen=true;
         }
         catch(Exception ex) { ShowStatus(Speech.Describe(ex)); }
@@ -209,7 +211,7 @@ partial class Settings : Window
         var b=(Button)sender;
         b.Focus();
         capture=int.Parse((string)b.Tag);
-        b.Content="Клавиша или мышь…";
+        b.Content=Ui.Capture;
         ShowStatus("");
     }
     void LostShortcut(object sender,KeyboardFocusChangedEventArgs e) { if(capture>=0) EndCapture(); }
@@ -264,10 +266,10 @@ partial class Settings : Window
         else
         {
             ShowStatus(key switch {
-                Keys.RButton => "Для ПКМ удерживайте Ctrl, Alt или Shift.",
-                Keys.Delete => "Чтение буфера нельзя отключить.",
-                Keys.Control | Keys.C => "Ctrl+C используется для копирования текста.",
-                _ => "Попробуйте Page Down, кнопку мыши или сочетание с Ctrl или Alt."
+                Keys.RButton => Ui.RightClickHint,
+                Keys.Delete => Ui.RequiredKey,
+                Keys.Control | Keys.C => Ui.CopyKey,
+                _ => Ui.KeyHint
             });
             return;
         }
