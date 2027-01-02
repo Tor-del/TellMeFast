@@ -12,21 +12,15 @@ static class Glass
     static float Sat(float x)=>Math.Clamp(x,0,1);
     static float Smooth(float x) { x=Sat(x); return x*x*(3-2*x); }
     static V Mix(V a,V b,float t)=>V.Lerp(a,b,Sat(t));
-    // Broad silver reflections. Blur attenuates and widens the highlights behind glass.
+    // Diffuse light and subtle grain under the glass edges.
     static V Paper(float x,float y,float blur)
     {
         float a=x/850, b=y/558;
-        float light=.84f-.26f*a-.44f*b;
-        float band=b+.55f*a-.15f*MathF.Sin(5.1f*a+1.9f)-.68f;
-        float falloff=.012f+blur*.042f;
-        float edge=1/(1+MathF.Abs(band)/falloff);
-        light+=.50f*edge-.52f*Smooth(.5f+band/falloff)*Smooth(1-band/.26f);
-        float reflection=a+.36f*b;
-        light+=.22f*MathF.Cos(reflection*8-2.6f)+.08f*MathF.Sin(11*b+3*a);
+        float light=.77f-.13f*a-.25f*b+.045f*MathF.Cos(5*a+2*b-2);
         uint hash=unchecked((uint)((int)(x*2)*73856093 ^ (int)(y*2)*19349663));
         hash=unchecked((hash^(hash>>13))*1274126177u);
-        float grain=((hash>>24)/255f-.5f)*(5f-3f*blur);
-        return Mix(new(104,132,161),new(242,246,250),light)+new V(grain);
+        float grain=((hash>>24)/255f-.5f)*(8f-2f*blur);
+        return Mix(new(127,143,161),new(242,246,250),light)+new V(grain);
     }
     static float Distance(float x,float y,float w,float h,float r)
     {
@@ -57,7 +51,7 @@ static class Glass
                     float rim=Smooth(outer+1.9f);
                     c*=1-.27f*shadow;
                     c=Mix(c,new(255),rim*.95f+.22f*MathF.Exp(outer*.5f));
-                    alpha=.49f+.2f*shadow+.4f*rim;
+                    alpha=.75f+.12f*shadow+.24f*rim;
                 }
                 else
                 {
@@ -74,18 +68,18 @@ static class Glass
                     c*=1-.22f*bevel*(1-light);
                     c=Mix(c,new(255),(.25f+.61f*light)*lens+rim*(.46f+.47f*glint));
                     // The caption at the foot of the sidebar needs a little more contrast.
-                    float density=side ? .80f+.09f*Smooth((py-380)/95) : .87f;
-                    alpha=density-.15f*lens+.32f*rim;
+                    float density=side ? .92f+.035f*Smooth((py-380)/95) : .955f;
+                    alpha=density-.09f*lens+.18f*rim;
                 }
                 if (dark)
                 {
                     float silver=Sat((c.Y-112)/140);
-                    c=Mix(new(7,14,26),new(49,62,81),silver);
+                    c=Mix(new(10,16,24),new(47,57,72),silver);
                     float rim=d<0 ? Smooth(d+1.6f) : Smooth(outer+1.9f);
                     float shine=.25f+.18f*MathF.Cos(x*.013f+y*.016f);
                     c=Mix(c,new(183,218,255),rim*shine);
-                    if (d<0) alpha=.91f+.08f*rim;
-                    else alpha=.69f+.2f*rim;
+                    if (d<0) alpha=.965f+.035f*rim;
+                    else alpha=.84f+.15f*rim;
                 }
                 pixels[j*W+i]=((int)(255*Sat(alpha))<<24)|((int)c.X<<16)|((int)c.Y<<8)|(int)c.Z;
             }

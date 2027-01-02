@@ -6,8 +6,9 @@ static class Shortcuts
     public static bool Mouse(Keys key) => (key & Keys.KeyCode) is
         Keys.LButton or Keys.RButton or Keys.MButton or Keys.XButton1 or Keys.XButton2;
 
-    public static bool Allowed(Keys key)
+    public static bool Allowed(Keys key, bool twice=false)
     {
+        if (twice && (key & ~Keys.Shift)==Keys.Oemtilde) return true;
         var code = key & Keys.KeyCode;
         if ((key & ~(Keys.Control | Keys.Alt | Keys.Shift | Keys.KeyCode)) != 0) return false;
         if (code is Keys.LButton or Keys.RButton) return (key & Keys.Modifiers) != 0;
@@ -29,6 +30,7 @@ static class Shortcuts
         var label = (key & Keys.KeyCode) switch
         {
             Keys.PageDown => "Page Down",
+            Keys.Oemtilde => "~ / Ё",
             Keys.PageUp => "Page Up",
             Keys.LButton => "ЛКМ",
             Keys.RButton => "ПКМ",

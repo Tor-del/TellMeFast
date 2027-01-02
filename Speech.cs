@@ -9,8 +9,11 @@ record Options(string Voice = "ru-RU-SvetlanaNeural", int Rate = 0, int Pitch = 
     Keys Read = Keys.Control | Keys.Alt | Keys.R,
     Keys Selection = Keys.Control | Keys.Alt | Keys.S,
     Keys Stop = Keys.Control | Keys.Alt | Keys.X,
-    ThemeMode Theme = ThemeMode.System, bool ShowWidget = true)
+    ThemeMode Theme = ThemeMode.System, bool ShowWidget = true,
+    bool DoubleRead = false, bool DoubleSelection = false, bool DoubleStop = false,
+    bool HotkeysEnabled = true)
 {
+    public bool[] Doubles() => [DoubleRead, DoubleSelection, DoubleStop];
     public Keys[] Shortcuts() => [Read, Selection, Stop];
 
     public string Prepare(string input)

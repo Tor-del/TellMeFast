@@ -33,11 +33,17 @@ sealed class Hotkeys : NativeWindow, IDisposable
     int next;
     public event Action<Keys>? Pressed;
     readonly MouseShortcuts mouse;
-    public Func<bool>? Capturing { set => mouse.Capturing = value; }
+    readonly TildeShortcut tilde;
+    readonly DoubleTap taps=new();
+    HashSet<Keys> doubles=[];
+    [DllImport("user32.dll")] static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetMessageTime();
+    public Func<bool>? Capturing { set => tilde.Capturing = mouse.Capturing = value; }
     public Hotkeys()
     {
         CreateHandle(new CreateParams { Parent = new IntPtr(-3) });
         mouse = new MouseShortcuts(Handle);
+        tilde = new TildeShortcut(Handle);
     }
     protected override void WndProc(ref Message m)
     {
@@ -45,14 +51,26 @@ sealed class Hotkeys : NativeWindow, IDisposable
         {
             int id = m.WParam.ToInt32();
             var key = ids.FirstOrDefault(p => p.Value == id).Key;
-            if (key != Keys.None) Pressed?.Invoke(key);
+            if (key != Keys.None) Dispatch(key);
         }
         else if (m.Msg == MouseShortcuts.MessageId)
         {
             var key = (Keys)m.WParam.ToInt32();
-            if (mouse.Bindings.Contains(key)) Pressed?.Invoke(key);
+            if (mouse.Bindings.Contains(key)) Dispatch(key);
+        }
+        else if (m.Msg == TildeShortcut.MessageId)
+        {
+            taps.Reset();
+            if (tilde.Enabled && m.LParam==GetForegroundWindow()) Pressed?.Invoke(Keys.Oemtilde);
         }
         else base.WndProc(ref m);
+    }
+    void Dispatch(Keys key)
+    {
+        if (mouse.Capturing?.Invoke()!=true && doubles.Contains(key) &&
+            !taps.Tap(key,GetMessageTime(),GetForegroundWindow())) return;
+        taps.Reset();
+        Pressed?.Invoke(key);
     }
     void Remove(Keys key)
     {
@@ -60,14 +78,22 @@ sealed class Hotkeys : NativeWindow, IDisposable
     }
     public void Apply(Options o, Action commit, bool startup = false)
     {
-        var desired = o.Shortcuts().Where(k => k != Keys.None).ToArray();
+        var bindings=o.Shortcuts();
+        var modes=o.Doubles();
+        var twice=bindings.Where((k,i)=>k!=Keys.None && modes[i]).ToHashSet();
+        var desired = bindings.Where(k => k != Keys.None).ToArray();
         if (desired.Distinct().Count() != desired.Length) throw new Exception("Для каждой команды выберите своё сочетание.");
+        foreach(var key in desired)
+            if(!Shortcuts.Allowed(key,twice.Contains(key)))
+                throw new Exception($"Для {Settings.KeyText(key)} включите 2× или выберите другое сочетание.");
+        if(!o.HotkeysEnabled) { desired=[]; twice.Clear(); }
+        bool useTilde=twice.Contains(Keys.Oemtilde);
+        bool previousTilde=tilde.Enabled;
+        if(useTilde) desired=desired.Where(k=>k!=Keys.Oemtilde).ToArray();
         var added = new List<Keys>();
         var conflicts = new List<string>();
         var previousMouse = mouse.Bindings;
         var nextMouse = desired.Where(Shortcuts.Mouse).ToHashSet();
-        if (nextMouse.Any(k => !Shortcuts.Allowed(k)))
-            throw new Exception("Для левой и правой кнопок мыши нужен Ctrl, Alt или Shift.");
         try
         {
             foreach (var key in desired.Except(nextMouse).Except(ids.Keys).ToArray())
@@ -83,12 +109,17 @@ sealed class Hotkeys : NativeWindow, IDisposable
             }
             if (!startup && conflicts.Count != 0) throw Conflict();
             if (nextMouse.Count > 0) mouse.Configure(nextMouse);
+            if(useTilde) tilde.Configure(true);
             commit();
+            if(!useTilde) tilde.Configure(false);
+            doubles=twice;
+            taps.Reset();
             if (nextMouse.Count == 0) mouse.Configure(nextMouse);
         }
         catch
         {
             mouse.Configure(previousMouse);
+            tilde.Configure(previousTilde);
             if (!startup) foreach (var k in added) Remove(k);
             throw;
         }
@@ -98,6 +129,7 @@ sealed class Hotkeys : NativeWindow, IDisposable
     }
     public void Dispose()
     {
+        tilde.Dispose();
         mouse.Dispose();
         foreach (var key in ids.Keys.ToArray()) Remove(key);
         DestroyHandle();
@@ -154,12 +186,31 @@ sealed partial class Tray : ApplicationContext
             throw new Exception("Проверьте параметры голоса и клавиши чтения.");
         o.Prepare("");
     }
+    void SaveOptions(Options o,bool? startup)
+    {
+        Validate(o);
+        keys.Apply(o, () => {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(FileName + ".tmp", JsonSerializer.Serialize(o));
+            Startup.Commit(startup, () => File.Move(FileName + ".tmp", FileName, true));
+            options = o;
+        });
+        UpdateMenu();
+    }
+    void ToggleHotkeys()
+    {
+        try { SaveOptions(options with { HotkeysEnabled=!options.HotkeysEnabled },null); }
+        catch(Exception ex) { MessageBox.Show(ex.Message,"TellMeFast"); }
+    }
     void UpdateMenu()
     {
         menu.Items.Clear();
-        menu.Items.Add(new ToolStripMenuItem("Читать буфер", null, (_, _) => Speak(options)) { ShortcutKeyDisplayString = Settings.KeyText(options.Read) });
-        menu.Items.Add(new ToolStripMenuItem("Остановить", null, (_, _) => Cancel()) { ShortcutKeyDisplayString = Settings.KeyText(options.Stop) });
+        string Label(Keys key,bool twice) => !options.HotkeysEnabled || key==Keys.None ? "" :
+            (twice ? "2× " : "")+Settings.KeyText(key);
+        menu.Items.Add(new ToolStripMenuItem("Читать буфер", null, (_, _) => Speak(options)) { ShortcutKeyDisplayString = Label(options.Read,options.DoubleRead) });
+        menu.Items.Add(new ToolStripMenuItem("Остановить", null, (_, _) => Cancel()) { ShortcutKeyDisplayString = Label(options.Stop,options.DoubleStop) });
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("Обрабатывать горячие клавиши",null,(_,_)=>ToggleHotkeys()) { Checked=options.HotkeysEnabled });
         menu.Items.Add("История…", null, (_, _) => OpenSettings(3));
         menu.Items.Add("Настройки…" , null, (_, _) => OpenSettings());
         menu.Items.Add("О программе…", null, (_, _) => OpenSettings(5));
@@ -175,14 +226,7 @@ sealed partial class Tray : ApplicationContext
         if (window is null || !window.IsLoaded)
         {
             window = new Settings(options, (o, startup) => {
-                Validate(o);
-                keys.Apply(o, () => {
-                    Directory.CreateDirectory(Folder);
-                    File.WriteAllText(FileName + ".tmp", JsonSerializer.Serialize(o));
-                    Startup.Commit(startup, () => File.Move(FileName + ".tmp", FileName, true));
-                    options = o;
-                });
-                UpdateMenu();
+                SaveOptions(o with { HotkeysEnabled=options.HotkeysEnabled },startup);
                 ShowPlayer(o);
             }, o => Speak(o, sample: "Привет! Так звучит мой голос. TellMeFast читает текст из буфера обмена."), Cancel, history,
                 item => Speak(item.VoiceSettings(options.Volume) with { Theme=options.Theme, ShowWidget=options.ShowWidget }, replay:item));

@@ -94,7 +94,18 @@ static class Checks
         Check(MouseShortcuts.Decode(0x207, 0)==Keys.MButton);
         Check(MouseShortcuts.Decode(0x20A, 120 << 16)==Keys.None);
         Check(Shortcuts.Button(System.Windows.Input.MouseButton.XButton2)==Keys.XButton2);
-        var saved=new Options(Read:Keys.PageDown,Selection:Keys.Control|Keys.XButton1,Stop:Keys.MButton);
+        Check(Shortcuts.Allowed(Keys.Oemtilde,true) && !Shortcuts.Allowed(Keys.Oemtilde));
+        Check(Shortcuts.Label(Keys.Oemtilde)=="~ / Ё");
+        var taps=new DoubleTap();
+        Check(!taps.Tap(Keys.F6,100,1) && taps.Tap(Keys.F6,500,1));
+        Check(!taps.Tap(Keys.F6,550,1) && !taps.Tap(Keys.F6,951,1));
+        Check(!taps.Tap(Keys.F6,990,2) && !taps.Tap(Keys.XButton1,1010,2));
+        Check(taps.Tap(Keys.XButton1,1210,2));
+        Check(!taps.Tap(Keys.F6,uint.MaxValue-10,1) && taps.Tap(Keys.F6,20,1));
+        var defaults=JsonSerializer.Deserialize<Options>("{}")!;
+        Check(defaults.HotkeysEnabled && !defaults.Doubles().Any(x=>x));
+        var saved=new Options(Read:Keys.Oemtilde,Selection:Keys.Control|Keys.XButton1,Stop:Keys.MButton,
+            DoubleRead:true,DoubleStop:true,HotkeysEnabled:false);
         Check(System.Text.Json.JsonSerializer.Deserialize<Options>(System.Text.Json.JsonSerializer.Serialize(saved))==saved);
         Console.WriteLine("Keyboard and mouse mappings OK");
     }
@@ -135,7 +146,7 @@ static class Checks
                 for(int n=0;n<21;n++)
                     history.Add(new Recent(n%2==0 ? "Это пример текста, который можно снова прослушать с начала, даже если чтение прервалось." : "Сообщение "+n, o.Voice,n,0,DateTimeOffset.Now));
                 Check(history.Items.Count==20 && history.Items[0].Rate==20);
-                var testOptions=o with { Read=Keys.PageDown, Selection=Keys.Control|Keys.XButton1, Stop=Keys.MButton };
+                var testOptions=o with { Read=Keys.PageDown, Selection=Keys.Control|Keys.XButton1, Stop=Keys.MButton, DoubleRead=true };
                 var f=new Settings(testOptions,(_,_)=>{},_=>{},()=>{},history,r=>repeated=r);
                 System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(f);
                 f.Show();
@@ -177,6 +188,7 @@ static class Checks
                     using var file=File.Create($"obj/ui{i}.png");
                     enc.Save(file);
                 }
+                Check(f.Twice0.IsChecked==true && f.Twice1.IsChecked==false && f.Twice2.IsChecked==false);
                 Check(f.VersionLabel.Text.Contains(Release.Current.ToString()));
                 bool checkRequested=false;
                 f.UpdateRequested+=()=>checkRequested=true;
@@ -251,6 +263,12 @@ static class Checks
                     using var hotkeys = new Hotkeys();
                     var bindings = new Options(Read:Keys.PageDown, Selection:Keys.XButton1, Stop:Keys.MButton);
                     hotkeys.Apply(bindings, () => {});
+                    var doubleKeys=bindings with { Read=Keys.Oemtilde, DoubleRead=true, Selection=Keys.PageDown, DoubleSelection=true };
+                    hotkeys.Apply(doubleKeys,()=>{});
+                    hotkeys.Apply(doubleKeys with { HotkeysEnabled=false },()=>{});
+                    using(var other=new Hotkeys())
+                        other.Apply(bindings with { Selection=Keys.None, Stop=Keys.None },()=>{});
+                    hotkeys.Apply(doubleKeys,()=>{});
                     hotkeys.Apply(bindings with { Read=Keys.PageUp, Selection=Keys.None, Stop=Keys.None }, () => {});
                     Console.WriteLine("Global keyboard registration and mouse hook lifecycle OK");
                 }

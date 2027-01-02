@@ -14,6 +14,7 @@ partial class Settings : Window
     readonly Action<Recent> replay;
     readonly Keys[] keys;
     readonly Button[] inputs,nav,themes;
+    readonly System.Windows.Controls.CheckBox[] twice;
     readonly Appearance appearance;
     int page;
     internal event Action? UpdateRequested;
@@ -43,7 +44,14 @@ partial class Settings : Window
         ConfigureGlass();
         keys=o.Shortcuts();
         inputs=[Shortcut0,Shortcut1,Shortcut2];
-        for(int i=0;i<3;i++) inputs[i].Content=KeyText(keys[i]);
+        twice=[Twice0,Twice1,Twice2];
+        var modes=o.Doubles();
+        for(int i=0;i<3;i++)
+        {
+            inputs[i].Content=KeyText(keys[i]);
+            twice[i].IsChecked=modes[i];
+            twice[i].IsEnabled=keys[i]!=Keys.None;
+        }
         PreviewKeyDown+=KeyDownCapture;
         PreviewMouseDown+=MouseDownCapture;
         Deactivated+=(_,_)=>{ if(capture>=0) EndCapture(); };
@@ -122,8 +130,8 @@ partial class Settings : Window
             highlight.Center=highlight.GradientOrigin=point;
             rim.Center=rim.GradientOrigin=e.GetPosition(LeftRim);
             right.Center=right.GradientOrigin=e.GetPosition(RightRim);
-            EdgeLight.Opacity=appearance.Dark ? .32 : 1;
-            Reflection.Opacity=appearance.Dark ? .24 : 1;
+            EdgeLight.Opacity=appearance.Dark ? .19 : .55;
+            Reflection.Opacity=appearance.Dark ? .10 : .28;
         };
         Frame.MouseLeave+=(_,_)=>EdgeLight.Opacity=Reflection.Opacity=0;
     }
@@ -173,7 +181,8 @@ partial class Settings : Window
         catch(Exception ex) { ShowStatus(ex.Message); }
     }
     Options Current()=>new((string)Voices.SelectedItem,(int)Level0.Value,(int)Level1.Value,(int)Level2.Value,
-        Skip.IsChecked==true,Rules.Text,keys[0],keys[1],keys[2],appearance.Mode,ShowWidget.IsChecked==true);
+        Skip.IsChecked==true,Rules.Text,keys[0],keys[1],keys[2],appearance.Mode,ShowWidget.IsChecked==true,
+        Twice0.IsChecked==true,Twice1.IsChecked==true,Twice2.IsChecked==true);
     void SetVoices(string[] names,string selected)
     {
         Voices.ItemsSource=names.Append(selected).Distinct().ToArray();
@@ -239,7 +248,16 @@ partial class Settings : Window
         var code = key & Keys.KeyCode;
         if (code is Keys.LControlKey or Keys.RControlKey or Keys.LShiftKey or Keys.RShiftKey or Keys.LMenu or Keys.RMenu or Keys.ControlKey or Keys.ShiftKey or Keys.Menu) return;
         if (code == Keys.Escape) { EndCapture(); return; }
-        if (key == Keys.Delete && capture != 0) keys[capture] = Keys.None;
+        if (key == Keys.Delete && capture != 0)
+        {
+            keys[capture] = Keys.None;
+            twice[capture].IsChecked=false;
+        }
+        else if ((key & ~Keys.Shift)==Keys.Oemtilde)
+        {
+            keys[capture]=key;
+            twice[capture].IsChecked=true;
+        }
         else if (Shortcuts.Allowed(key)) keys[capture] = key;
         else
         {
@@ -251,11 +269,9 @@ partial class Settings : Window
             });
             return;
         }
+        twice[capture].IsEnabled=keys[capture]!=Keys.None;
         ShowStatus("");
         EndCapture();
     }
 
 }
-
-
-
