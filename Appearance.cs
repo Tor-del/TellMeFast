@@ -47,6 +47,10 @@ sealed class Appearance : IDisposable
         void Tone(string name,string day,string night) =>
             window.Resources[name]=new SolidColorBrush(ColorOf(Dark?night:day));
         Tone("Ink","142943","F0F6FF");
+        Tone("AccentInk","FFFFFF","0F2749");
+        window.Resources["Accent"]=Dark
+            ? new LinearGradientBrush(ColorOf("F5BEDFFF"),ColorOf("ED87BBF8"),38)
+            : new LinearGradientBrush(ColorOf("FA3266BD"),ColorOf("FA204C9E"),38);
         Tone("SelectedInk","13295D","FFFFFF");
         Tone("Muted","304962","CEDDED");
         Tone("PopupFill","FCF8FAFF","FF202B3C");

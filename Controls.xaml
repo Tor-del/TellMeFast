@@ -8,10 +8,9 @@
    <GradientStop Color="#42EBF3FA" Offset=".65"/><GradientStop Color="#6EDCE7F3" Offset=".91"/>
    <GradientStop Color="#DEFFFFFF" Offset="1"/>
   </LinearGradientBrush>
-  <LinearGradientBrush x:Key="Accent" StartPoint="0,0" EndPoint="0,1">
-   <GradientStop Color="#EA84C9FF"/><GradientStop Color="#F01B82F9" Offset=".09"/>
-   <GradientStop Color="#F80E6DF2" Offset=".36"/><GradientStop Color="#F2095CDE" Offset=".84"/>
-   <GradientStop Color="#F048ABFF" Offset="1"/>
+  <LinearGradientBrush x:Key="AccentEdge" StartPoint=".1,0" EndPoint=".9,1">
+   <GradientStop Color="#BFFFFFFF"/><GradientStop Color="#38FFFFFF" Offset=".34"/>
+   <GradientStop Color="#0FFFFFFF" Offset=".7"/><GradientStop Color="#78FFFFFF" Offset="1"/>
   </LinearGradientBrush>
   <LinearGradientBrush x:Key="Selection" StartPoint="0,0" EndPoint="1,1">
    <GradientStop Color="#E0FFFFFF"/><GradientStop Color="#B1D7EDFF" Offset=".28"/>
@@ -59,7 +58,44 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
-  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="White"/></Style>
+  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
+   <Setter Property="Background" Value="{DynamicResource Accent}"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Grid x:Name="face" RenderTransformOrigin=".5,.5">
+     <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
+     <Border CornerRadius="24" Background="{TemplateBinding Background}">
+      <Border.Effect><DropShadowEffect Color="#142D57" Opacity=".23" ShadowDepth="3" BlurRadius="12" Direction="270"/></Border.Effect>
+     </Border>
+     <Border CornerRadius="24" BorderBrush="{StaticResource AccentEdge}" BorderThickness="1"/>
+     <Border x:Name="light" CornerRadius="24" Background="White" Opacity="0"/>
+     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}"/>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True">
+      <Trigger.EnterActions><BeginStoryboard><Storyboard>
+       <DoubleAnimation Storyboard.TargetName="light" Storyboard.TargetProperty="Opacity" To=".08" Duration="0:0:0.14"/>
+      </Storyboard></BeginStoryboard></Trigger.EnterActions>
+      <Trigger.ExitActions><BeginStoryboard><Storyboard>
+       <DoubleAnimation Storyboard.TargetName="light" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+      </Storyboard></BeginStoryboard></Trigger.ExitActions>
+     </Trigger>
+     <Trigger Property="IsPressed" Value="True">
+      <Setter TargetName="light" Property="Background" Value="#071D3F"/>
+      <Trigger.EnterActions><BeginStoryboard><Storyboard>
+       <DoubleAnimation Storyboard.TargetName="face" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To=".97" Duration="0:0:0.08"/>
+       <DoubleAnimation Storyboard.TargetName="face" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To=".97" Duration="0:0:0.08"/>
+      </Storyboard></BeginStoryboard></Trigger.EnterActions>
+      <Trigger.ExitActions><BeginStoryboard><Storyboard>
+       <DoubleAnimation Storyboard.TargetName="face" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.14"/>
+       <DoubleAnimation Storyboard.TargetName="face" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.14"/>
+      </Storyboard></BeginStoryboard></Trigger.ExitActions>
+     </Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".48"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="CheckBox">
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
    <Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
