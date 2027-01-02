@@ -60,17 +60,9 @@ sealed class Playback
         var ct=lifetime.Token;
         var pending=new Dictionary<int,Task<byte[]>>();
         bool reported=false;
-        async Task<byte[]> Fetch(int part)
-        {
-            if (cache.Find(part) is { } data) return data;
-            var bytes=await Speech.Fetch(parts[part],options,ct);
-            ct.ThrowIfCancellationRequested();
-            cache.Add(part,bytes);
-            return bytes;
-        }
         Task<byte[]> Get(int part)
         {
-            if(!pending.TryGetValue(part,out var task)) pending.Add(part,task=Fetch(part));
+            if(!pending.TryGetValue(part,out var task)) pending.Add(part,task=cache.Get(part,parts[part],options,ct));
             return task;
         }
         try

@@ -186,6 +186,16 @@ public static class Ui
     public static string EmptyHistory => Pick("Здесь появятся прочитанные сообщения.", "Your reading history will appear here.");
     public static string Delete => Pick("Удалить", "Delete");
     public static string Replay => Pick("Слушать с начала", "Play from the beginning");
+    public static string CopyOriginal => Pick("Скопировать исходный текст", "Copy original text");
+    public static string CopyProcessed => Pick("Скопировать текст для озвучивания (оригинал не сохранён)", "Copy spoken text (original unavailable)");
+    public static string OriginalCopied => Pick("Исходный текст скопирован.", "Original text copied.");
+    public static string ProcessedCopied => Pick("Скопирован текст для озвучивания. Оригинал не сохранился.", "Spoken text copied. The original is unavailable.");
+    public static string CopyError => Pick("Не удалось скопировать текст. Повторите попытку.", "Could not copy the text. Please try again.");
+    public static string SaveAudio => Pick("Сохранить как MP3", "Save as MP3");
+    public static string SavingAudio(int percent) => Pick($"Сохранение MP3 · {percent}%", $"Saving MP3 · {percent}%");
+    public static string CancelExport => Pick("Отменить сохранение", "Cancel export");
+    public static string AudioSaved => Pick("MP3 сохранён.", "MP3 saved.");
+    public static string AudioError => Pick("Не удалось сохранить MP3. ", "Could not save MP3. ");
     public static string Theme => Pick("Тема оформления", "Theme");
     public static string SystemTheme => Pick("Системная", "System");
     public static string Light => Pick("Светлая", "Light");

@@ -70,12 +70,15 @@ API => A P I
 
 Open **History** from the tray or sidebar to replay any of the last 20 readings, delete an entry or clear the list. Replay starts from the beginning with the original voice, speed and pitch, using your current saved volume. It skips text processing.
 
+- **Copy original text** copies the full text before Markdown cleanup, link removal and dictionary replacements. Older entries only have the spoken text.
+- **Save as MP3** exports the whole reading with the original voice, speed and pitch, even if playback stopped early. Choose a file name and folder. Closing Settings cancels an unfinished export. Clearing history leaves exported files in place.
+
 | Stored under `%LOCALAPPDATA%\TellMeFast` | Contents |
 | --- | --- |
 | `settings.json` | Settings and pronunciation dictionary |
-| `history.dat` | Processed text, voice, speed, pitch and time, protected by Windows DPAPI for the current user |
+| `history.dat` | Original and processed text, voice, speed, pitch and time, protected by Windows DPAPI for the current user |
 
-The app saves each entry when the first audio chunk arrives. Samples, replays and requests that return no audio leave no entry. If saving fails, history stays in memory. The app caches up to 2 MB of audio per entry in memory. Replaying after a restart or without cached audio sends text to Microsoft again.
+The app saves each entry when the first audio chunk arrives. Samples, replays and requests that return no audio leave no entry. If saving fails, history stays in memory. The app caches up to 2 MB of audio per entry in memory. Replay and MP3 export send the processed text of missing audio chunks to Microsoft again. After a restart, this includes the entire reading.
 
 Voice lists and synthesis use an unofficial Edge TTS interface that may change. The app connects to `speech.platform.bing.com` and `api.msedgeservices.com` over HTTPS and WSS on port 443.
 

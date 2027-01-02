@@ -325,11 +325,9 @@ sealed partial class Tray : ApplicationContext
         icon.Text = Ui.Reading;
         try
         {
-            var raw = replay?.Text ?? sample ?? await ClipboardText(copy, o.Selection, current.Token);
+            var entry = replay ?? Recent.FromInput(sample ?? await ClipboardText(copy, o.Selection, current.Token),o);
             current.Token.ThrowIfCancellationRequested();
-            var text = replay?.Text ?? o.Prepare(raw);
-            if (text.Length == 0) throw new Exception(Ui.EmptyResult);
-            var entry = replay ?? new Recent(text, o.Voice, o.Rate, o.Pitch, DateTimeOffset.Now);
+            if (entry.Text.Length == 0) throw new Exception(Ui.EmptyResult);
             var ui = SynchronizationContext.Current!;
             void Started()
             {
@@ -340,7 +338,7 @@ sealed partial class Tray : ApplicationContext
                     if (history.Warning != null) window?.ShowStatus(history.Warning);
                 },null);
             }
-            var session=new Playback(text,o.Rate);
+            var session=new Playback(entry.Text,o.Rate);
             playback=session;
             ShowPlayer(o);
             await Task.Run(() => session.Run(o,current.Token,Started,entry.Cache), current.Token);
