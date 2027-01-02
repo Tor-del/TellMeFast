@@ -57,6 +57,7 @@ partial class Settings : Window
         Deactivated+=(_,_)=>{ if(capture>=0) EndCapture(); };
         Level0.Value=o.Rate; Level1.Value=o.Pitch; Level2.Value=o.Volume;
         Rules.Text=o.Rules; Skip.IsChecked=o.SkipLinks;
+        CleanMarkdown.IsChecked=o.CleanMarkdown;
         SetVoices([o.Voice,"ru-RU-SvetlanaNeural","ru-RU-DmitryNeural","en-US-AriaNeural","en-US-GuyNeural"],o.Voice);
         try { AutoStart.IsChecked=Startup.Enabled(); if(AutoStart.IsChecked==true) startupChange=true; }
         catch(Exception) { AutoStart.IsEnabled=false; ShowStatus("Нет доступа к настройкам автозапуска Windows."); }
@@ -182,7 +183,8 @@ partial class Settings : Window
     }
     Options Current()=>new((string)Voices.SelectedItem,(int)Level0.Value,(int)Level1.Value,(int)Level2.Value,
         Skip.IsChecked==true,Rules.Text,keys[0],keys[1],keys[2],appearance.Mode,ShowWidget.IsChecked==true,
-        Twice0.IsChecked==true,Twice1.IsChecked==true,Twice2.IsChecked==true);
+        Twice0.IsChecked==true,Twice1.IsChecked==true,Twice2.IsChecked==true,
+        CleanMarkdown:CleanMarkdown.IsChecked==true);
     void SetVoices(string[] names,string selected)
     {
         Voices.ItemsSource=names.Append(selected).Distinct().ToArray();

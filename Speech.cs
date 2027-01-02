@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using System.Net.Sockets;
 using ScreenReader.Edge;
 using ScreenReader.Speech;
+using Markdig;
 
 
 record Options(string Voice = "ru-RU-SvetlanaNeural", int Rate = 0, int Pitch = 0,
@@ -11,8 +12,11 @@ record Options(string Voice = "ru-RU-SvetlanaNeural", int Rate = 0, int Pitch = 
     Keys Stop = Keys.Control | Keys.Alt | Keys.X,
     ThemeMode Theme = ThemeMode.System, bool ShowWidget = true,
     bool DoubleRead = false, bool DoubleSelection = false, bool DoubleStop = false,
-    bool HotkeysEnabled = true)
+    bool HotkeysEnabled = true, bool CleanMarkdown = true)
 {
+    static readonly MarkdownPipeline Pipeline=new MarkdownPipelineBuilder()
+        .DisableHtml().UsePipeTables().UseEmphasisExtras(Markdig.Extensions.EmphasisExtras.EmphasisExtraOptions.Strikethrough)
+        .Build();
     public bool[] Doubles() => [DoubleRead, DoubleSelection, DoubleStop];
     public Keys[] Shortcuts() => [Read, Selection, Stop];
 
@@ -20,6 +24,8 @@ record Options(string Voice = "ru-RU-SvetlanaNeural", int Rate = 0, int Pitch = 
     {
         if (input.Length > 200000) throw new Exception("Скопируйте фрагмент до 200 000 символов.");
         var text = Regex.Replace(input, @"[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]", " ");
+        if (CleanMarkdown)
+            text = Markdown.ToPlainText(text, Pipeline);
         if (SkipLinks) text = Regex.Replace(text, @"(?i)\b(?:https?://|www\.)\S+", " ");
         int number = 0;
         foreach (var line in Rules.Split('\n'))

@@ -56,11 +56,14 @@
      <TextBlock TextWrapping="Wrap" Margin="14,15,14,0" LineHeight="22" Text="Вторая команда отправляет Ctrl+C активному окну и заменяет текст в буфере обмена."/>
     </StackPanel>
     <StackPanel Name="RulesPage" Grid.Row="1" Visibility="Collapsed">
-     <Border Style="{StaticResource Card}"><CheckBox Name="Skip" Content="Пропускать ссылки HTTP, HTTPS и www"/></Border>
+     <Border Style="{StaticResource Card}"><StackPanel>
+      <CheckBox Name="CleanMarkdown" Content="Читать Markdown без разметки" ToolTip="Озвучивать заголовки, списки и подписи ссылок без служебных символов."/>
+      <CheckBox Name="Skip" Margin="0,10,0,0" Content="Пропускать ссылки HTTP, HTTPS и www"/>
+     </StackPanel></Border>
      <Border Style="{StaticResource Card}" Margin="0,14,0,0"><StackPanel>
       <TextBlock Text="Словарь произношения" FontWeight="SemiBold"/>
       <TextBlock TextWrapping="Wrap" Margin="0,8,0,14" LineHeight="20" Text="По одной замене на строку, например SQL => эс кью эл. Пустая замена удаляет фразу. Регистр учитывается."/>
-      <Border CornerRadius="14" Background="{DynamicResource Inset}" BorderBrush="{DynamicResource Rim}" BorderThickness="1" Padding="12"><TextBox Name="Rules" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" Height="155" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" SpellCheck.IsEnabled="False"/></Border>
+      <Border CornerRadius="14" Background="{DynamicResource Inset}" BorderBrush="{DynamicResource Rim}" BorderThickness="1" Padding="12"><TextBox Name="Rules" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" Height="114" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" SpellCheck.IsEnabled="False"/></Border>
      </StackPanel></Border>
     </StackPanel>
     <Grid Name="HistoryPage" Grid.Row="1" Visibility="Collapsed">

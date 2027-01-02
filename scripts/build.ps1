@@ -10,7 +10,7 @@ dotnet publish TellMeFast.csproj --no-restore -m:1 -c Release -r win-x64 --self-
 if ($LASTEXITCODE) { throw 'Publish failed.' }
 
 New-Item -ItemType Directory -Force artifacts/dist,artifacts/app/licenses,artifacts/test/obj | Out-Null
-Copy-Item -LiteralPath 'NAudio-LICENSE.txt','Vendor/THIRD-PARTY-NOTICES.md' -Destination artifacts/app/licenses
+Copy-Item -LiteralPath 'NAudio-LICENSE.txt','Markdig-LICENSE.txt','Vendor/THIRD-PARTY-NOTICES.md' -Destination artifacts/app/licenses
 Copy-Item 'Vendor/licenses/*.txt' artifacts/app/licenses
 $exe = (Resolve-Path artifacts/app/TellMeFast.exe).Path
 $test = Start-Process -FilePath $exe -ArgumentList '--test ui quiet' -WorkingDirectory (Resolve-Path artifacts/test).Path -WindowStyle Hidden -PassThru -Wait -RedirectStandardOutput artifacts/test/checks.log -RedirectStandardError artifacts/test/errors.log

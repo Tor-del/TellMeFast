@@ -33,17 +33,17 @@ sealed class Hotkeys : NativeWindow, IDisposable
     int next;
     public event Action<Keys>? Pressed;
     readonly MouseShortcuts mouse;
-    readonly TildeShortcut tilde;
+    readonly SpecialKeys special;
     readonly DoubleTap taps=new();
     HashSet<Keys> doubles=[];
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetMessageTime();
-    public Func<bool>? Capturing { set => tilde.Capturing = mouse.Capturing = value; }
+    public Func<bool>? Capturing { set => special.Capturing = mouse.Capturing = value; }
     public Hotkeys()
     {
         CreateHandle(new CreateParams { Parent = new IntPtr(-3) });
         mouse = new MouseShortcuts(Handle);
-        tilde = new TildeShortcut(Handle);
+        special = new SpecialKeys(Handle);
     }
     protected override void WndProc(ref Message m)
     {
@@ -58,10 +58,14 @@ sealed class Hotkeys : NativeWindow, IDisposable
             var key = (Keys)m.WParam.ToInt32();
             if (mouse.Bindings.Contains(key)) Dispatch(key);
         }
-        else if (m.Msg == TildeShortcut.MessageId)
+        else if (m.Msg == SpecialKeys.MessageId)
         {
-            taps.Reset();
-            if (tilde.Enabled && m.LParam==GetForegroundWindow()) Pressed?.Invoke(Keys.Oemtilde);
+            var key=(Keys)m.WParam.ToInt32();
+            if (special.Bindings.Contains(key) && m.LParam==GetForegroundWindow())
+            {
+                if(key==Keys.Oemtilde) { taps.Reset(); Pressed?.Invoke(key); }
+                else Dispatch(key);
+            }
         }
         else base.WndProc(ref m);
     }
@@ -87,9 +91,9 @@ sealed class Hotkeys : NativeWindow, IDisposable
             if(!Shortcuts.Allowed(key,twice.Contains(key)))
                 throw new Exception($"Для {Settings.KeyText(key)} включите 2× или выберите другое сочетание.");
         if(!o.HotkeysEnabled) { desired=[]; twice.Clear(); }
-        bool useTilde=twice.Contains(Keys.Oemtilde);
-        bool previousTilde=tilde.Enabled;
-        if(useTilde) desired=desired.Where(k=>k!=Keys.Oemtilde).ToArray();
+        var previousSpecial=special.Bindings;
+        var nextSpecial=desired.Where(k=>k==Keys.Oemtilde || (k & Keys.KeyCode)==Keys.CapsLock).ToHashSet();
+        desired=desired.Except(nextSpecial).ToArray();
         var added = new List<Keys>();
         var conflicts = new List<string>();
         var previousMouse = mouse.Bindings;
@@ -109,9 +113,9 @@ sealed class Hotkeys : NativeWindow, IDisposable
             }
             if (!startup && conflicts.Count != 0) throw Conflict();
             if (nextMouse.Count > 0) mouse.Configure(nextMouse);
-            if(useTilde) tilde.Configure(true);
+            if(nextSpecial.Count>0) special.Configure(nextSpecial);
             commit();
-            if(!useTilde) tilde.Configure(false);
+            if(nextSpecial.Count==0) special.Configure(nextSpecial);
             doubles=twice;
             taps.Reset();
             if (nextMouse.Count == 0) mouse.Configure(nextMouse);
@@ -119,7 +123,7 @@ sealed class Hotkeys : NativeWindow, IDisposable
         catch
         {
             mouse.Configure(previousMouse);
-            tilde.Configure(previousTilde);
+            special.Configure(previousSpecial);
             if (!startup) foreach (var k in added) Remove(k);
             throw;
         }
@@ -129,7 +133,7 @@ sealed class Hotkeys : NativeWindow, IDisposable
     }
     public void Dispose()
     {
-        tilde.Dispose();
+        special.Dispose();
         mouse.Dispose();
         foreach (var key in ids.Keys.ToArray()) Remove(key);
         DestroyHandle();

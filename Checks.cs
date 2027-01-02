@@ -82,6 +82,8 @@ static class Checks
     static void CheckShortcuts()
     {
         Check(Shortcuts.Allowed(Keys.PageDown) && Shortcuts.Allowed(Keys.PageUp));
+        Check(Shortcuts.Allowed(Keys.CapsLock) && Shortcuts.Allowed(Keys.CapsLock,true));
+        Check(Shortcuts.Label(Keys.Capital)=="Caps Lock" && Shortcuts.Label(Keys.Control|Keys.CapsLock)=="Ctrl+Caps Lock");
         Check(Shortcuts.Label(Keys.Next)=="Page Down" && Shortcuts.Label(Keys.Prior)=="Page Up");
         Check(Shortcuts.Allowed(Keys.Alt | Keys.Home) && Shortcuts.Allowed(Keys.F8));
         Check(!Shortcuts.Allowed(Keys.A) && !Shortcuts.Allowed(Keys.F12));
@@ -103,9 +105,9 @@ static class Checks
         Check(taps.Tap(Keys.XButton1,1210,2));
         Check(!taps.Tap(Keys.F6,uint.MaxValue-10,1) && taps.Tap(Keys.F6,20,1));
         var defaults=JsonSerializer.Deserialize<Options>("{}")!;
-        Check(defaults.HotkeysEnabled && !defaults.Doubles().Any(x=>x));
+        Check(defaults.HotkeysEnabled && defaults.CleanMarkdown && !defaults.Doubles().Any(x=>x));
         var saved=new Options(Read:Keys.Oemtilde,Selection:Keys.Control|Keys.XButton1,Stop:Keys.MButton,
-            DoubleRead:true,DoubleStop:true,HotkeysEnabled:false);
+            DoubleRead:true,DoubleStop:true,HotkeysEnabled:false,CleanMarkdown:false);
         Check(System.Text.Json.JsonSerializer.Deserialize<Options>(System.Text.Json.JsonSerializer.Serialize(saved))==saved);
         Console.WriteLine("Keyboard and mouse mappings OK");
     }
@@ -132,6 +134,13 @@ static class Checks
             Check(session.State.Position>69 && session.State.Position<=70);
             Console.WriteLine("Theme migration, playback pause and cross-chunk seeking OK");
             var o=new Options(SkipLinks:true,Rules:"SQL => эс кью эл\r\n[1] =>");
+            Check(o.Prepare("## **SQL** ###")=="эс кью эл");
+            Check(o.Prepare("> - *Пример* [ссылки](https://example.com/a_(b))")=="Пример ссылки");
+            Check(o.Prepare("![Фото](img.png) и ~~текст~~")=="Фото и текст");
+            Check(o.Prepare("C# #тег #123 и `List<T>`")=="C# #тег #123 и List<T>");
+            Check(o.Prepare("~~~python\n# комментарий\n~~~")=="# комментарий");
+            Check((o with { CleanMarkdown=false }).Prepare("## **текст**")=="## **текст**");
+            Console.WriteLine("Markdown speech and literal mode OK");
             Check(o.Prepare(" SQL[1] https://example.com ")=="эс кью эл");
             var sample=new string('я',419)+"🎧"+new string('a',2500)+"< & >";
             Check(string.Concat(Speech.Parts(sample))==sample);
@@ -188,6 +197,7 @@ static class Checks
                     using var file=File.Create($"obj/ui{i}.png");
                     enc.Save(file);
                 }
+                Check(f.CleanMarkdown.IsChecked==true);
                 Check(f.Twice0.IsChecked==true && f.Twice1.IsChecked==false && f.Twice2.IsChecked==false);
                 Check(f.VersionLabel.Text.Contains(Release.Current.ToString()));
                 bool checkRequested=false;
@@ -263,7 +273,8 @@ static class Checks
                     using var hotkeys = new Hotkeys();
                     var bindings = new Options(Read:Keys.PageDown, Selection:Keys.XButton1, Stop:Keys.MButton);
                     hotkeys.Apply(bindings, () => {});
-                    var doubleKeys=bindings with { Read=Keys.Oemtilde, DoubleRead=true, Selection=Keys.PageDown, DoubleSelection=true };
+                    hotkeys.Apply(bindings with { Read=Keys.CapsLock },()=>{});
+                    var doubleKeys=bindings with { Read=Keys.Oemtilde, DoubleRead=true, Selection=Keys.PageDown, DoubleSelection=true, Stop=Keys.CapsLock, DoubleStop=true };
                     hotkeys.Apply(doubleKeys,()=>{});
                     hotkeys.Apply(doubleKeys with { HotkeysEnabled=false },()=>{});
                     using(var other=new Hotkeys())

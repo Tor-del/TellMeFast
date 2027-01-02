@@ -26,8 +26,8 @@ sealed class DoubleTap
 }
 
 // Delay the bare Ё key only. Letting it through immediately would replace a
-// selection before the second press. Other bindings use RegisterHotKey.
-sealed class TildeShortcut : IDisposable
+// selection before the second press. Caps Lock must not toggle on a shortcut.
+sealed class SpecialKeys : IDisposable
 {
     public const int MessageId=0x8002;
     delegate nint KeyboardProc(int code,nint message,nint data);
@@ -43,34 +43,34 @@ sealed class TildeShortcut : IDisposable
     readonly KeyboardProc callback;
     readonly nint target;
     readonly System.Windows.Forms.Timer timer=new() { Interval=DoubleTap.Interval };
-    bool down,swallowed;
+    bool down,swallowed,capsDown,capsSwallowed;
     nint hook,origin;
     uint first;
     byte scan;
     public Func<bool>? Capturing { get; set; }
-    public bool Enabled => hook!=0;
+    public HashSet<Keys> Bindings { get; private set; }=[];
 
-    public TildeShortcut(nint target)
+    public SpecialKeys(nint target)
     {
         this.target=target;
         callback=Handle;
         timer.Tick+=(_,_)=>Flush();
     }
 
-    public void Configure(bool enable)
+    public void Configure(HashSet<Keys> bindings)
     {
-        if (Enabled==enable) return;
-        if (enable)
+        if (bindings.Count>0 && hook==0)
         {
             hook=SetWindowsHookExW(13,callback,GetModuleHandleW(0),0);
-            if(hook==0) throw new InvalidOperationException($"Не удалось включить двойное нажатие ~ / Ё ({Marshal.GetLastWin32Error()}).");
+            if(hook==0) throw new InvalidOperationException($"Не удалось включить обработку специальных клавиш ({Marshal.GetLastWin32Error()}).");
         }
-        else
+        Bindings=bindings;
+        timer.Stop();
+        if(bindings.Count==0 && hook!=0)
         {
-            timer.Stop();
             UnhookWindowsHookEx(hook);
             hook=0;
-            down=swallowed=false;
+            down=swallowed=capsDown=capsSwallowed=false;
         }
     }
 
@@ -84,14 +84,36 @@ sealed class TildeShortcut : IDisposable
     }
 
     static bool Held(Keys key)=>GetAsyncKeyState(key)<0;
+    bool CapsLock(bool up)
+    {
+        if(up)
+        {
+            capsDown=false;
+            bool consume=capsSwallowed;
+            capsSwallowed=false;
+            return consume;
+        }
+        if(capsDown) return capsSwallowed;
+        capsDown=true;
+        if(Held(Keys.LWin) || Held(Keys.RWin) || Capturing?.Invoke()==true) return false;
+        var key=Keys.CapsLock;
+        if(Held(Keys.ControlKey)) key|=Keys.Control;
+        if(Held(Keys.Menu)) key|=Keys.Alt;
+        if(Held(Keys.ShiftKey)) key|=Keys.Shift;
+        capsSwallowed=Bindings.Contains(key) && PostMessageW(target,MessageId,(int)key,GetForegroundWindow());
+        return capsSwallowed;
+    }
+
     nint Handle(int code,nint message,nint data)
     {
         if(code==0 && (Marshal.ReadInt32(data,8)&0x10)==0)
         {
             bool up=message is 0x101 or 0x105;
-            if((Keys)Marshal.ReadInt32(data)!=Keys.Oemtilde)
+            var key=(Keys)Marshal.ReadInt32(data);
+            if(key!=Keys.Oemtilde)
             {
                 if(!up && timer.Enabled) Flush();
+                if(key==Keys.CapsLock && CapsLock(up)) return 1;
             }
             else if(up)
             {
@@ -105,7 +127,7 @@ sealed class TildeShortcut : IDisposable
             else
             {
                 down=true;
-                if(Capturing?.Invoke()!=true && !Held(Keys.ControlKey) && !Held(Keys.ShiftKey) &&
+                if(Bindings.Contains(Keys.Oemtilde) && Capturing?.Invoke()!=true && !Held(Keys.ControlKey) && !Held(Keys.ShiftKey) &&
                     !Held(Keys.Menu) && !Held(Keys.LWin) && !Held(Keys.RWin))
                 {
                     swallowed=true;
@@ -114,7 +136,7 @@ sealed class TildeShortcut : IDisposable
                     if(timer.Enabled && DoubleTap.Matches(first,now,origin,window))
                     {
                         timer.Stop();
-                        PostMessageW(target,MessageId,0,window);
+                        PostMessageW(target,MessageId,(int)key,window);
                     }
                     else
                     {
@@ -133,7 +155,7 @@ sealed class TildeShortcut : IDisposable
 
     public void Dispose()
     {
-        Configure(false);
+        Configure([]);
         timer.Dispose();
     }
 }

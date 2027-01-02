@@ -12,7 +12,7 @@ static class Shortcuts
         var code = key & Keys.KeyCode;
         if ((key & ~(Keys.Control | Keys.Alt | Keys.Shift | Keys.KeyCode)) != 0) return false;
         if (code is Keys.LButton or Keys.RButton) return (key & Keys.Modifiers) != 0;
-        if (Mouse(key) || code is Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End
+        if (Mouse(key) || code is Keys.CapsLock or Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End
             or Keys.Insert or Keys.Pause or Keys.Scroll or Keys.Left or Keys.Right or Keys.Up or Keys.Down
             or >= Keys.F1 and <= Keys.F11 or >= Keys.F13 and <= Keys.F24
             or >= Keys.NumPad0 and <= Keys.Divide) return true;
@@ -30,6 +30,7 @@ static class Shortcuts
         var label = (key & Keys.KeyCode) switch
         {
             Keys.PageDown => "Page Down",
+            Keys.CapsLock => "Caps Lock",
             Keys.Oemtilde => "~ / Ё",
             Keys.PageUp => "Page Up",
             Keys.LButton => "ЛКМ",
